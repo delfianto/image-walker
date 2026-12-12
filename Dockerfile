@@ -34,8 +34,8 @@ LABEL org.opencontainers.image.title="Image Walker" \
 WORKDIR /app
 COPY --from=production-deps /app/node_modules ./node_modules
 COPY --from=frontend /app/dist ./dist
-COPY server/index.ts server/library.ts server/generation.ts server/generation-index.ts server/metadata.ts server/video.ts ./server/
-COPY shared/library.ts shared/gallery-route.ts ./shared/
+COPY server ./server
+COPY shared ./shared
 
 USER 1000:1000
 CMD ["bun", "server/index.ts"]
