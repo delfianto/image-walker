@@ -1,0 +1,181 @@
+<script setup lang="ts">
+import { ChevronLeft, ChevronRight, Download, PanelRight, Play, X } from "@lucide/vue";
+import { onMounted, ref, watch } from "vue";
+import { mediaUrl, type MediaItem } from "../../shared/library";
+
+import MediaDetailsPanel from "./MediaDetailsPanel.vue";
+
+const props = defineProps<{
+  item: MediaItem | null;
+  nearby: MediaItem[];
+  position: number;
+  total: number;
+  previous: boolean;
+  next: boolean;
+}>();
+const emit = defineEmits<{ close: []; step: [delta: number]; select: [item: MediaItem] }>();
+const dialog = ref<HTMLDialogElement | null>(null);
+const video = ref<HTMLVideoElement | null>(null);
+const failed = ref(false);
+const showDetails = ref(true);
+
+function syncDialog() {
+  failed.value = false;
+  if (props.item && !dialog.value?.open) dialog.value?.showModal();
+  if (!props.item && dialog.value?.open) dialog.value.close();
+}
+
+onMounted(syncDialog);
+watch(() => props.item, syncDialog, { flush: "post" });
+
+watch(
+  video,
+  (player, _, onCleanup) => {
+    if (!player) return;
+    onCleanup(() => player.pause());
+    void player.play().catch(async (error: unknown) => {
+      if (
+        video.value !== player ||
+        !(error instanceof DOMException) ||
+        error.name !== "NotAllowedError"
+      )
+        return;
+      // Some browsers allow autoplay only when muted.
+      player.muted = true;
+      await player.play().catch(() => {});
+    });
+  },
+  { flush: "post" },
+);
+
+function onKeys(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.target instanceof HTMLVideoElement || window.getSelection()?.toString()) return;
+  const delta =
+    event.key === "ArrowLeft" && props.previous
+      ? -1
+      : event.key === "ArrowRight" && props.next
+        ? 1
+        : 0;
+  if (delta) {
+    event.preventDefault();
+    emit("step", delta);
+  }
+}
+</script>
+
+<template>
+  <dialog
+    ref="dialog"
+    class="preview-dialog"
+    aria-labelledby="preview-title"
+    @close="emit('close')"
+    @keydown="onKeys"
+  >
+    <div v-if="item" class="preview">
+      <header>
+        <div class="preview-title">
+          <h2 id="preview-title">{{ item.name }}</h2>
+          <span>{{ item.folder || "Library" }} · {{ position }} of {{ total }}</span>
+        </div>
+        <button
+          class="btn btn-ghost preview-detail-toggle"
+          type="button"
+          aria-label="Details"
+          :aria-expanded="showDetails"
+          :aria-controls="showDetails ? 'media-details-panel' : undefined"
+          @click="showDetails = !showDetails"
+        >
+          <PanelRight :size="18" /> <span>Details</span>
+        </button>
+        <a
+          class="btn btn-ghost btn-square"
+          :href="mediaUrl('original', item)"
+          :download="item.name"
+          aria-label="Download original"
+          title="Download original"
+        >
+          <Download :size="19" />
+        </a>
+        <button
+          autofocus
+          class="btn btn-ghost btn-square"
+          type="button"
+          aria-label="Close preview"
+          @click="emit('close')"
+        >
+          <X :size="22" />
+        </button>
+      </header>
+      <div class="preview-body" :class="{ 'with-details': showDetails }">
+        <div class="preview-viewer">
+          <div class="preview-stage">
+            <button
+              class="btn btn-circle preview-previous"
+              type="button"
+              aria-label="Previous item"
+              :disabled="!previous"
+              @click="emit('step', -1)"
+            >
+              <ChevronLeft :size="21" />
+            </button>
+            <div class="preview-frame">
+              <p v-if="failed">
+                This file can’t be previewed in your browser. You can download the original.
+              </p>
+              <img
+                v-else-if="item.kind === 'image'"
+                :key="item.path"
+                :src="mediaUrl('original', item)"
+                :alt="item.name"
+                @error="failed = true"
+              />
+              <video
+                v-else
+                :key="item.path"
+                ref="video"
+                :src="mediaUrl('original', item)"
+                :poster="mediaUrl('thumbnail', item)"
+                controls
+                playsinline
+                preload="metadata"
+                @error="failed = true"
+              />
+            </div>
+            <button
+              class="btn btn-circle preview-next"
+              type="button"
+              aria-label="Next item"
+              :disabled="!next"
+              @click="emit('step', 1)"
+            >
+              <ChevronRight :size="21" />
+            </button>
+          </div>
+          <nav v-if="nearby.length > 1" class="preview-filmstrip" aria-label="Nearby media">
+            <button
+              v-for="neighbor in nearby"
+              :key="neighbor.path"
+              type="button"
+              :aria-label="`Preview ${neighbor.name}`"
+              :aria-current="neighbor.path === item.path ? 'true' : undefined"
+              :title="neighbor.name"
+              @click="emit('select', neighbor)"
+            >
+              <img
+                :src="mediaUrl('thumbnail', neighbor)"
+                alt=""
+                loading="lazy"
+                @error="($event.target as HTMLImageElement).hidden = true"
+              />
+              <span v-if="neighbor.kind === 'video'" class="filmstrip-video">
+                <Play :size="12" aria-hidden="true" />
+              </span>
+            </button>
+          </nav>
+        </div>
+        <MediaDetailsPanel v-if="showDetails" :key="item.path" :item="item" />
+      </div>
+    </div>
+  </dialog>
+</template>

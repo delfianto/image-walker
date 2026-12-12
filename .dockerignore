@@ -1,0 +1,13 @@
+**
+!bun.lock
+!package.json
+!index.html
+!tsconfig.json
+!vite.config.ts
+!src/
+!src/**
+!server/
+!server/**
+!shared/
+!shared/**
+**/*.test.ts

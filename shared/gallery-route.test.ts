@@ -1,0 +1,24 @@
+import { expect, test } from "bun:test";
+import { galleryHref, isFolderRoute, readGalleryLocation } from "./gallery-route";
+
+test("upgrades query-based folder links while retaining the view and filters", () => {
+  const old = new URL(
+    "http://localhost/?folder=reference%2Fdreamshaper&view=wall&type=video&model=model-a",
+  );
+  expect(galleryHref(readGalleryLocation(old))).toBe(
+    "/folders/reference/dreamshaper?view=wall&type=video&model=model-a",
+  );
+});
+
+test("round-trips nested folder names without collapsing distinct paths", () => {
+  const state = {
+    folder: "Reference/Studio 2.0 # Café",
+    view: "folders" as const,
+    filters: { prompt: "", facets: {} },
+  };
+  const href = galleryHref(state);
+  expect(href).toBe("/folders/Reference/Studio%202.0%20%23%20Caf%C3%A9");
+  expect(readGalleryLocation(new URL(href, "http://localhost"))).toEqual(state);
+  expect(galleryHref({ ...state, folder: state.folder.toLowerCase() })).not.toBe(href);
+  expect(isFolderRoute("/folders-backup/Reference")).toBe(false);
+});

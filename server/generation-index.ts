@@ -1,0 +1,271 @@
+import type { Database } from "bun:sqlite";
+import { realpath, stat } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  facetKinds,
+  type FacetKind,
+  type FacetOption,
+  type GenerationDetails,
+  type GenerationIndexStatus,
+  type MediaFilters,
+  type MediaItem,
+} from "../shared/library";
+import { mediaInspection, mediaVersion } from "./metadata";
+import { videoCapabilities } from "./video";
+
+// Bump when changes to normalization affect persisted search fields or facets.
+const parserVersion = 3;
+const batchSize = 24;
+const concurrentReaders = 4;
+
+type Bindings = Record<string, string | number | null>;
+type PendingMedia = { path: string; name: string; kind: MediaItem["kind"]; file_version: string };
+type IndexedMedia = PendingMedia & { generation: GenerationDetails | null; failed: boolean };
+
+function facetValues(generation: GenerationDetails) {
+  const rows: [FacetKind, string][] = [];
+  function add(kind: FacetKind, value: string | undefined) {
+    const name = value?.trim();
+    if (name && name.length <= 512) rows.push([kind, name]);
+  }
+
+  for (const model of generation.models) {
+    if (model.kind === "LoRA") add("lora", model.name);
+    else if (model.kind !== "Text encoder" && model.kind !== "VAE") add("model", model.name);
+  }
+  for (const pass of generation.passes) {
+    add("sampler", pass.settings.find((setting) => setting.label === "Sampler")?.value);
+  }
+  add("source", generation.source);
+  if (generation.workflow) add("workflow", generation.workflow.title ?? "Unnamed workflow");
+  return rows;
+}
+
+export function mediaPredicate(
+  folder: string,
+  descendants: boolean,
+  filters: MediaFilters,
+  except?: FacetKind,
+) {
+  const conditions: string[] = [];
+  const values: Bindings = {};
+  if (!descendants) {
+    conditions.push("media.folder = $folder");
+    values.folder = folder;
+  } else if (folder) {
+    conditions.push("(media.folder = $folder OR (media.folder >= $first AND media.folder < $end))");
+    // The half-open range covers exactly the paths beginning with "folder/".
+    values.folder = folder;
+    values.first = folder + "/";
+    values.end = folder + "0";
+  }
+
+  if (filters.kind) {
+    conditions.push("media.kind = $mediaKind");
+    values.mediaKind = filters.kind;
+  }
+
+  if (filters.prompt) {
+    const terms = filters.prompt
+      .normalize("NFC")
+      .match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu)
+      ?.slice(0, 24);
+    if (terms?.length) {
+      conditions.push(`media.path IN (
+        SELECT gm.path FROM generation_search
+        JOIN generation_metadata gm ON gm.id = generation_search.rowid
+        WHERE generation_search MATCH $prompt
+      )`);
+      values.prompt = terms.map((term) => `"${term}"*`).join(" AND ");
+    } else conditions.push("0");
+  }
+
+  for (const kind of facetKinds) {
+    const selected = filters.facets[kind];
+    if (!selected?.length || except === kind) continue;
+    conditions.push(`media.path IN (
+      SELECT link.media_path FROM generation_values value
+      JOIN generation_media_values link ON link.value_id = value.id
+      WHERE value.kind = '${kind}' AND value.name IN (SELECT value FROM json_each($${kind}))
+    )`);
+    values[kind] = JSON.stringify(selected);
+  }
+
+  return { sql: conditions.join(" AND ") || "1", values };
+}
+
+export function openGenerationIndex(db: Database) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS generation_metadata (
+      id INTEGER PRIMARY KEY,
+      path TEXT NOT NULL UNIQUE REFERENCES media(path) ON DELETE CASCADE,
+      file_version TEXT NOT NULL,
+      parser_version INTEGER NOT NULL,
+      failed INTEGER NOT NULL,
+      source TEXT,
+      positive TEXT NOT NULL,
+      negative TEXT NOT NULL,
+      text_inputs TEXT NOT NULL,
+      workflow TEXT,
+      settings TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS generation_failures ON generation_metadata(failed) WHERE failed = 1;
+    CREATE TABLE IF NOT EXISTS generation_values (
+      id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, UNIQUE(kind, name)
+    );
+    CREATE TABLE IF NOT EXISTS generation_media_values (
+      media_path TEXT NOT NULL REFERENCES generation_metadata(path) ON DELETE CASCADE,
+      value_id INTEGER NOT NULL REFERENCES generation_values(id) ON DELETE CASCADE,
+      PRIMARY KEY(media_path, value_id)
+    ) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS generation_by_value ON generation_media_values(value_id, media_path);
+
+    CREATE VIRTUAL TABLE IF NOT EXISTS generation_search USING fts5(
+      positive, negative, text_inputs, content='generation_metadata',
+      content_rowid='id', tokenize='unicode61 remove_diacritics 2'
+    );
+    CREATE TRIGGER IF NOT EXISTS generation_search_insert AFTER INSERT ON generation_metadata BEGIN
+      INSERT INTO generation_search(rowid, positive, negative, text_inputs)
+      VALUES (new.id, new.positive, new.negative, new.text_inputs);
+    END;
+    CREATE TRIGGER IF NOT EXISTS generation_search_delete AFTER DELETE ON generation_metadata BEGIN
+      INSERT INTO generation_search(generation_search, rowid, positive, negative, text_inputs)
+      VALUES ('delete', old.id, old.positive, old.negative, old.text_inputs);
+    END;
+    CREATE TRIGGER IF NOT EXISTS generation_invalidate AFTER UPDATE OF file_version ON media
+    WHEN new.file_version <> old.file_version BEGIN
+      DELETE FROM generation_metadata WHERE path = new.path;
+    END;
+  `);
+  db.query("DELETE FROM generation_metadata WHERE parser_version <> ?").run(parserVersion);
+
+  const indexedKinds = videoCapabilities.probe ? "1" : "m.kind = 'image'";
+  const pending = db.query<PendingMedia, [string, number]>(`
+    SELECT m.path, m.name, m.kind, m.file_version FROM media m
+    LEFT JOIN generation_metadata gm ON gm.path = m.path
+    WHERE m.path > ? AND ${indexedKinds} AND gm.id IS NULL
+    ORDER BY m.path LIMIT ?
+  `);
+  const getRoot = db.query<{ root: string }, []>("SELECT root FROM library_root");
+  const version = db.query<{ file_version: string }, [string]>(
+    "SELECT file_version FROM media WHERE path = ?",
+  );
+  const put = db.query(`
+    INSERT OR IGNORE INTO generation_metadata
+      (path, file_version, parser_version, failed, source, positive, negative, text_inputs, workflow, settings)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const putValue = db.query("INSERT OR IGNORE INTO generation_values(kind, name) VALUES (?, ?)");
+  const linkValue = db.query(`
+    INSERT OR IGNORE INTO generation_media_values(media_path, value_id)
+    SELECT ?, id FROM generation_values WHERE kind = ? AND name = ?
+  `);
+  const saveBatch = db.transaction((root: string, rows: IndexedMedia[]) => {
+    if (getRoot.get()?.root !== root) return;
+    for (const row of rows) {
+      if (version.get(row.path)?.file_version !== row.file_version) continue;
+      const generation = row.generation;
+      const result = put.run(
+        row.path,
+        row.file_version,
+        parserVersion,
+        Number(row.failed),
+        generation?.source ?? null,
+        generation?.positive.join("\n") ?? "",
+        generation?.negative.join("\n") ?? "",
+        generation?.textInputs.join("\n") ?? "",
+        generation?.workflow?.title ?? null,
+        JSON.stringify({
+          passes: generation?.passes ?? [],
+          extra: generation?.extraSettings ?? [],
+        }),
+      );
+      if (!result.changes || !generation) continue;
+      for (const [kind, value] of facetValues(generation)) {
+        putValue.run(kind, value);
+        linkValue.run(row.path, kind, value);
+      }
+    }
+  });
+
+  async function inspect(root: string, row: PendingMedia): Promise<IndexedMedia | null> {
+    const expected = join(root, row.path);
+    const current = await realpath(expected).catch(() => null);
+    if (current !== expected) return null;
+    const before = await stat(current).catch(() => null);
+    if (!before?.isFile() || mediaVersion(before) !== row.file_version) return null;
+    const inspection = await mediaInspection(current, row.name, row.kind, row.file_version).catch(
+      () => null,
+    );
+    const after = await stat(current).catch(() => null);
+    if (!after?.isFile() || mediaVersion(after) !== row.file_version) return null;
+    return { ...row, generation: inspection?.details.generation ?? null, failed: !inspection };
+  }
+
+  let scheduledRoot: string | undefined;
+  let worker: Promise<void> | undefined;
+
+  async function drain() {
+    while (scheduledRoot) {
+      const root = scheduledRoot;
+      scheduledRoot = undefined;
+      let after = "";
+      while (!scheduledRoot) {
+        const rows = pending.all(after, batchSize);
+        if (!rows.length) break;
+        after = rows[rows.length - 1]!.path;
+        const results: IndexedMedia[] = [];
+        for (let i = 0; i < rows.length; i += concurrentReaders) {
+          const group = await Promise.all(
+            rows.slice(i, i + concurrentReaders).map((row) => inspect(root, row)),
+          );
+          for (const result of group) if (result) results.push(result);
+        }
+        saveBatch.immediate(root, results);
+      }
+    }
+    db.exec(`DELETE FROM generation_values WHERE NOT EXISTS (
+      SELECT 1 FROM generation_media_values WHERE value_id = generation_values.id
+    )`);
+  }
+
+  function schedule(root: string) {
+    scheduledRoot = root;
+    worker ??= drain()
+      .catch(console.error)
+      .finally(() => {
+        worker = undefined;
+        if (scheduledRoot) schedule(scheduledRoot);
+      });
+  }
+
+  const progress = db.query<Omit<GenerationIndexStatus, "running">, []>(`
+    SELECT (SELECT count(*) FROM media m WHERE ${indexedKinds}) AS total,
+      count(*) AS indexed, count(source) AS withMetadata, coalesce(sum(failed), 0) AS failed
+    FROM generation_metadata gm JOIN media m ON m.path = gm.path
+    WHERE ${indexedKinds}
+  `);
+  function status(): GenerationIndexStatus {
+    return { ...progress.get()!, running: Boolean(worker) };
+  }
+
+  function options(folder: string, kind: FacetKind, search: string, filters: MediaFilters) {
+    const predicate = mediaPredicate(folder, true, filters, kind);
+    return db
+      .query<FacetOption, Bindings>(`
+      SELECT v.name, count(*) AS count
+      FROM generation_values v JOIN generation_media_values l ON l.value_id = v.id
+      JOIN media ON media.path = l.media_path
+      WHERE v.kind = $kind AND instr(lower(v.name), lower($search)) > 0 AND ${predicate.sql}
+      GROUP BY v.id ORDER BY count DESC, v.name COLLATE NOCASE LIMIT 80
+    `)
+      .all({ ...predicate.values, kind, search });
+  }
+
+  return {
+    schedule,
+    status,
+    options,
+    retryFailed: () => db.exec("DELETE FROM generation_metadata WHERE failed = 1"),
+  };
+}

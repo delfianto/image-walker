@@ -1,2 +1,65 @@
-# image-walker
-Browse and manage your local ComfyUI generated images
+# Image Walker
+
+A self-hosted gallery for browsing images and videos on disk, with full-size
+previews and searchable generation metadata.
+
+![Image Walker showing the DreamShaper reference collection in folder view](docs/screenshots/dreamshaper.jpg)
+
+Open a folder to see its contents, switch to **Feed** to scroll by folder, or use
+**Wall** for a continuous image grid. Select an image to inspect its prompt,
+model, and embedded workflow when available. **Search prompts** and **Filters**
+find matching images across the current folder and its subfolders.
+
+[Take the illustrated UI tour](docs/ui-tour.md) for the browsing modes, filters,
+image details, and the mobile layout.
+
+## Run locally
+
+Use Bun 1.4.5 or newer and a Node release supported by Vite+. Install FFmpeg
+with `ffmpeg` and `ffprobe` on the server for video thumbnails and metadata.
+
+```sh
+bun install --frozen-lockfile
+cp .env.example .env
+bun run dev
+```
+
+Set `IMAGE_WALKER_LIBRARY` in `.env` to the server folder you want to browse.
+To add media, copy it into that folder or one of its subfolders. Open
+`http://127.0.0.1:5174` for development, or run `bun run build` followed by
+`bun run start` for the production build on port 4180.
+
+The app uses Vue, Tailwind CSS, daisyUI, Vite+, and TypeScript 7. Bun serves the
+library API and the production build. SQLite stores the directory and file
+index in `IMAGE_WALKER_DATA` alongside a generated thumbnail cache. Originals
+are read-only. The index refreshes on the next browse request after one minute.
+Generation metadata is indexed in the background. Unchanged images reuse
+their indexed metadata, and changed or removed files invalidate their records.
+Thumbnails are generated on demand and keyed by file version. Video tiles show
+a cached frame from the clip. The preview plays the original in browsers that
+support its codecs. Video details include duration, frame rate, resolution,
+and codecs, plus searchable generation metadata when the exporter embedded it.
+
+The first pass supports a single configured library and binds to localhost by
+default. It is intended for local use while the application takes shape.
+
+## Container image
+
+The runtime — Alpine, a trimmed FFmpeg build, and Bun — is published as a
+separate base image, so application changes only rebuild the small frontend and
+dependency layers:
+
+```sh
+docker build -f docker/base.Dockerfile -t image-walker-base:local .
+docker build --build-arg BASE_IMAGE=image-walker-base:local -t image-walker:local .
+mkdir -p data && chown 1000:1000 data
+docker run --rm -p 4180:4180 \
+  -v "$PWD/media:/media:ro" \
+  -v "$PWD/data:/data" \
+  image-walker:local
+```
+
+Point `/media` at a folder of images and videos and keep `/data` writable by
+uid 1000. Without `--build-arg`, the app builds from the published
+`ghcr.io/delfianto/image-walker-base:latest` image. CI builds and publishes
+both images when a `v*` release tag is pushed, after the checks pass.
