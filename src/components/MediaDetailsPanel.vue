@@ -1,22 +1,34 @@
 <script setup lang="ts">
-import { ChevronDown, Download, FileJson } from "@lucide/vue";
+import { Check, ChevronDown, Copy, Download, FileJson, PanelRight } from "@lucide/vue";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { mediaUrl, type MediaDetails, type MediaItem } from "../../shared/library";
+import GenerationModelName from "./GenerationModelName.vue";
 import PromptText from "./PromptText.vue";
 
 const props = defineProps<{ item: MediaItem }>();
 const details = ref<MediaDetails | null>(null);
 const loading = ref(true);
 const error = ref("");
+const showRaw = ref(false);
+const copied = ref(false);
 const task = new AbortController();
+let copyTimer: ReturnType<typeof setTimeout> | undefined;
+const rawJson = computed(() => (details.value ? JSON.stringify(details.value, null, 2) : ""));
 const generation = computed(() => details.value?.generation);
-const modelKinds = new Set(["Checkpoint", "Diffusion model", "Model"]);
-const primaryModels = computed(
-  () => generation.value?.models.filter((model) => modelKinds.has(model.kind)) ?? [],
+const baseKinds = new Set(["Checkpoint", "Diffusion model", "Model"]);
+const baseModels = computed(
+  () => generation.value?.models.filter((model) => baseKinds.has(model.kind)) ?? [],
 );
-const supportingModels = computed(
-  () => generation.value?.models.filter((model) => !modelKinds.has(model.kind)) ?? [],
+const loraModels = computed(
+  () => generation.value?.models.filter((model) => model.kind === "LoRA") ?? [],
 );
+const assetModels = computed(
+  () =>
+    generation.value?.models.filter(
+      (model) => model.kind === "Text encoder" || model.kind === "VAE",
+    ) ?? [],
+);
+const listedModels = computed(() => [...baseModels.value, ...loraModels.value]);
 const samplingLabel = computed(() => {
   const passes = generation.value?.passes;
   if (!passes?.length) return "";
@@ -62,6 +74,32 @@ const codecNames: Record<string, string> = {
 };
 const codecLabel = (name: string) => codecNames[name] ?? name.toUpperCase();
 
+async function resolveCivitaiLinks() {
+  const models = details.value?.generation?.models;
+  if (!models?.length) return;
+  const hashes = [...new Set(models.flatMap((model) => (model.hash ? [model.hash] : [])))];
+  if (!hashes.length) return;
+  const query = new URLSearchParams();
+  for (const hash of hashes.slice(0, 24)) query.append("hash", hash);
+  try {
+    const response = await fetch(`/api/civitai?${query}`, { signal: task.signal });
+    if (!response.ok) return;
+    const links = (await response.json()) as Record<
+      string,
+      { url?: string; name?: string; hash?: string } | null
+    >;
+    for (const model of models) {
+      if (!model.hash) continue;
+      const link = links[model.hash];
+      if (link?.url) model.url ??= link.url;
+      if (link?.name) model.linkName = link.name;
+      if (link?.hash) model.hash ??= link.hash;
+    }
+  } catch {
+    // Civitai lookup is optional; keep the plain model rows when it is unavailable.
+  }
+}
+
 async function readDetails() {
   loading.value = true;
   error.value = "";
@@ -72,6 +110,7 @@ async function readDetails() {
       throw new Error(result?.message ?? "The file metadata could not be read.");
     }
     details.value = (await response.json()) as MediaDetails;
+    void resolveCivitaiLinks();
   } catch (cause) {
     if (!task.signal.aborted)
       error.value = cause instanceof Error ? cause.message : "File metadata unavailable.";
@@ -80,189 +119,246 @@ async function readDetails() {
   }
 }
 
+async function copyRaw() {
+  try {
+    await navigator.clipboard.writeText(rawJson.value);
+    copied.value = true;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => (copied.value = false), 1500);
+  } catch {
+    copied.value = false;
+  }
+}
+
 onMounted(readDetails);
-onUnmounted(() => task.abort());
+onUnmounted(() => {
+  task.abort();
+  clearTimeout(copyTimer);
+});
 </script>
 
 <template>
   <aside id="media-details-panel" class="image-details" aria-label="Media details">
-    <div class="detail-generation">
+    <div v-if="showRaw && details" class="detail-raw-view">
       <div class="detail-section-heading">
-        <h3>Generation</h3>
-        <span v-if="generation" class="detail-source">{{ generation.source }}</span>
-      </div>
-      <p v-if="loading" class="detail-message" role="status">
-        <span class="loading loading-spinner loading-xs" aria-hidden="true"></span> Reading
-        metadata…
-      </p>
-      <div v-else-if="error" class="detail-message">
-        <p>{{ error }}</p>
-        <button class="details-link" type="button" @click="readDetails">Try again</button>
-      </div>
-      <p v-else-if="!generation" class="detail-message">
-        This {{ item.kind }} has no recognized generation metadata.
-      </p>
-      <template v-else>
-        <PromptText
-          v-if="generation.positive.length"
-          :prompts="generation.positive"
-          label="Prompt"
-        />
-        <PromptText
-          v-else-if="generation.textInputs.length"
-          :prompts="generation.textInputs"
-          label="Text inputs"
-        />
-        <p v-if="generation.multipleOutputs" class="detail-subtle">
-          This workflow has multiple outputs. The generation details may include other branches.
-        </p>
-
-        <section v-if="primaryModels.length" class="detail-models" aria-label="Models">
-          <h4>{{ primaryModels.length === 1 ? "Model" : "Models" }}</h4>
-          <ul>
-            <li v-for="model in primaryModels" :key="`${model.kind}:${model.name}`">
-              <span class="model-name">{{ model.name }}</span>
-              <span class="model-kind">{{ model.kind }}</span>
-            </li>
-          </ul>
-        </section>
-
-        <div v-if="generation.workflow || generation.apiGraph" class="workflow-card">
-          <span class="workflow-icon"><FileJson :size="20" aria-hidden="true" /></span>
-          <div class="workflow-description">
-            <h4>
-              {{
-                generation.workflow?.title ||
-                (generation.workflow ? "ComfyUI workflow" : "ComfyUI API graph")
-              }}
-            </h4>
-            <p v-if="generation.workflow">
-              {{ generation.workflow.nodes }} nodes · Editable in ComfyUI
-            </p>
-            <p v-else>{{ generation.apiGraph?.nodes }} nodes · API format</p>
-          </div>
-          <a
-            class="btn btn-ghost btn-square btn-sm"
-            :href="mediaUrl(generation.workflow ? 'workflow' : 'api-graph', item)"
-            :aria-label="generation.workflow ? 'Download workflow' : 'Download API graph'"
-            :title="generation.workflow ? 'Download workflow' : 'Download API graph'"
-            download
-            ><Download :size="17"
-          /></a>
+        <h3>Raw data</h3>
+        <div class="detail-heading-actions">
+          <button class="btn btn-ghost btn-xs prompt-copy" type="button" @click="copyRaw">
+            <Check v-if="copied" :size="14" aria-hidden="true" />
+            <Copy v-else :size="14" aria-hidden="true" />
+            {{ copied ? "Copied" : "Copy" }}
+          </button>
+          <button
+            class="btn btn-ghost btn-xs detail-raw-toggle"
+            type="button"
+            @click="showRaw = false"
+          >
+            <PanelRight :size="14" aria-hidden="true" /> Details
+          </button>
         </div>
+      </div>
+      <pre class="detail-raw-json">{{ rawJson }}</pre>
+    </div>
+    <template v-else>
+      <div class="detail-generation">
+        <div class="detail-section-heading">
+          <h3>Generation</h3>
+          <div class="detail-heading-actions">
+            <span v-if="generation" class="detail-source">{{ generation.source }}</span>
+            <button
+              v-if="details"
+              class="btn btn-ghost btn-xs detail-raw-toggle"
+              type="button"
+              @click="showRaw = true"
+            >
+              <FileJson :size="14" aria-hidden="true" /> Raw data
+            </button>
+          </div>
+        </div>
+        <p v-if="loading" class="detail-message" role="status">
+          <span class="loading loading-spinner loading-xs" aria-hidden="true"></span> Reading
+          metadata…
+        </p>
+        <div v-else-if="error" class="detail-message">
+          <p>{{ error }}</p>
+          <button class="details-link" type="button" @click="readDetails">Try again</button>
+        </div>
+        <p v-else-if="!generation" class="detail-message">
+          This {{ item.kind }} has no recognized generation metadata.
+        </p>
+        <template v-else>
+          <PromptText
+            v-if="generation.positive.length"
+            :prompts="generation.positive"
+            label="Prompt"
+          />
+          <PromptText
+            v-else-if="generation.textInputs.length"
+            :prompts="generation.textInputs"
+            label="Text inputs"
+          />
+          <p v-if="generation.multipleOutputs" class="detail-subtle">
+            This workflow has multiple outputs. The generation details may include other branches.
+          </p>
 
-        <div class="detail-disclosures">
-          <details v-if="generation.negative.length">
-            <summary>Negative prompt <ChevronDown :size="16" aria-hidden="true" /></summary>
-            <PromptText :prompts="generation.negative" />
-          </details>
-
-          <details v-if="generation.passes.length">
-            <summary>
-              Sampler settings
-              <span v-if="samplingLabel" class="detail-summary-text">{{ samplingLabel }}</span>
-              <ChevronDown :size="16" aria-hidden="true" />
-            </summary>
-            <div class="detail-expanded">
-              <section v-for="(pass, index) in generation.passes" :key="index">
-                <h4 v-if="pass.label !== 'Sampling'">{{ pass.label }}</h4>
-                <dl class="detail-list">
-                  <div v-for="setting in pass.settings" :key="setting.label">
-                    <dt>{{ setting.label }}</dt>
-                    <dd>{{ setting.value }}</dd>
-                  </div>
-                </dl>
-              </section>
-            </div>
-          </details>
-
-          <details v-if="supportingModels.length">
-            <summary>
-              LoRAs and supporting models
-              <span class="detail-summary-text">{{ supportingModels.length }}</span>
-              <ChevronDown :size="16" aria-hidden="true" />
-            </summary>
-            <ul class="detail-expanded asset-list">
-              <li
-                v-for="model in supportingModels"
-                :key="`${model.kind}:${model.name}:${model.strength}`"
-              >
-                <span class="model-name">{{ model.name }}</span>
-                <span class="model-kind"
-                  >{{ model.kind
-                  }}<template v-if="model.strength"> · {{ model.strength }}</template></span
-                >
+          <section v-if="listedModels.length" class="detail-models" aria-label="Models">
+            <h4>{{ listedModels.length === 1 ? "Model" : "Models" }}</h4>
+            <ul>
+              <li v-for="model in baseModels" :key="`base:${model.kind}:${model.name}`">
+                <GenerationModelName :model="model" />
+                <span class="model-meta">
+                  <span
+                    v-if="model.kind !== 'Checkpoint' || baseModels.length > 1"
+                    class="model-kind"
+                    >{{ model.kind }}</span
+                  >
+                  <span v-if="model.version" class="model-kind">{{ model.version }}</span>
+                  <span v-if="model.hash" class="model-hash" :title="model.hash">{{
+                    model.hash
+                  }}</span>
+                </span>
+              </li>
+              <li v-for="model in loraModels" :key="`lora:${model.name}`">
+                <GenerationModelName :model="model" />
+                <span class="model-meta">
+                  <span class="model-kind"
+                    >LoRA<template v-if="model.strength"> · {{ model.strength }}</template
+                    ><template v-if="model.version"> · {{ model.version }}</template></span
+                  >
+                  <span v-if="model.hash" class="model-hash" :title="model.hash">{{
+                    model.hash
+                  }}</span>
+                </span>
               </li>
             </ul>
-          </details>
+          </section>
 
-          <details
-            v-if="generation.extraSettings.length || (generation.workflow && generation.apiGraph)"
-          >
-            <summary>
-              More generation metadata <ChevronDown :size="16" aria-hidden="true" />
-            </summary>
-            <div class="detail-expanded">
-              <dl v-if="generation.extraSettings.length" class="detail-list">
-                <div v-for="setting in generation.extraSettings" :key="setting.label">
-                  <dt>{{ setting.label }}</dt>
-                  <dd>{{ setting.value }}</dd>
-                </div>
-              </dl>
+          <div v-if="generation.workflow || generation.apiGraph" class="workflow-card">
+            <span class="workflow-icon"><FileJson :size="20" aria-hidden="true" /></span>
+            <div class="workflow-description">
+              <h4>
+                {{
+                  generation.workflow?.title ||
+                  (generation.workflow ? "ComfyUI workflow" : "ComfyUI API graph")
+                }}
+              </h4>
+              <p v-if="generation.workflow">
+                {{ generation.workflow.nodes }} nodes · Editable in ComfyUI
+              </p>
+              <p v-else>{{ generation.apiGraph?.nodes }} nodes · API format</p>
+            </div>
+            <div class="workflow-actions">
+              <a
+                class="btn btn-ghost btn-square btn-sm"
+                :href="mediaUrl(generation.workflow ? 'workflow' : 'api-graph', item)"
+                :aria-label="generation.workflow ? 'Download workflow' : 'Download API graph'"
+                :title="generation.workflow ? 'Download workflow' : 'Download API graph'"
+                download
+                ><Download :size="17"
+              /></a>
               <a
                 v-if="generation.workflow && generation.apiGraph"
-                class="details-link detail-download"
+                class="btn btn-ghost btn-square btn-sm"
                 :href="mediaUrl('api-graph', item)"
+                aria-label="Download API graph"
+                title="Download API graph"
                 download
-              >
-                <Download :size="15" /> Download API graph
-              </a>
+                ><FileJson :size="17"
+              /></a>
             </div>
-          </details>
-        </div>
-      </template>
-    </div>
+          </div>
 
-    <section class="detail-file">
-      <div class="detail-section-heading"><h3>File information</h3></div>
-      <dl class="detail-list">
-        <div v-if="details">
-          <dt>Dimensions</dt>
-          <dd>{{ details.width }} × {{ details.height }} px</dd>
-        </div>
-        <div v-if="details">
-          <dt>Format</dt>
-          <dd>{{ details.format.toUpperCase() }}</dd>
-        </div>
-        <div v-if="duration">
-          <dt>Duration</dt>
-          <dd>{{ duration }}</dd>
-        </div>
-        <div v-if="details?.frameRate">
-          <dt>Frame rate</dt>
-          <dd>{{ decimal.format(details.frameRate) }} fps</dd>
-        </div>
-        <div v-if="details?.videoCodec">
-          <dt>Video codec</dt>
-          <dd>{{ codecLabel(details.videoCodec) }}</dd>
-        </div>
-        <div v-if="details?.audioCodec">
-          <dt>Audio codec</dt>
-          <dd>{{ codecLabel(details.audioCodec) }}</dd>
-        </div>
-        <div>
-          <dt>Size</dt>
-          <dd>{{ size }}</dd>
-        </div>
-        <div>
-          <dt>Modified</dt>
-          <dd>{{ modified }}</dd>
-        </div>
-        <div>
-          <dt>Folder</dt>
-          <dd>{{ item.folder || "Library" }}</dd>
-        </div>
-      </dl>
-    </section>
+          <div class="detail-disclosures">
+            <details v-if="generation.negative.length">
+              <summary>Negative prompt <ChevronDown :size="16" aria-hidden="true" /></summary>
+              <PromptText :prompts="generation.negative" />
+            </details>
+
+            <details v-if="generation.passes.length">
+              <summary>
+                Sampler settings
+                <span v-if="samplingLabel" class="detail-summary-text">{{ samplingLabel }}</span>
+                <ChevronDown :size="16" aria-hidden="true" />
+              </summary>
+              <div class="detail-expanded">
+                <section v-for="(pass, index) in generation.passes" :key="index">
+                  <h4 v-if="pass.label !== 'Sampling'">{{ pass.label }}</h4>
+                  <dl class="detail-list">
+                    <div v-for="setting in pass.settings" :key="setting.label">
+                      <dt>{{ setting.label }}</dt>
+                      <dd>{{ setting.value }}</dd>
+                    </div>
+                  </dl>
+                </section>
+              </div>
+            </details>
+
+            <details v-if="assetModels.length">
+              <summary>
+                Text encoders and VAE
+                <span class="detail-summary-text">{{ assetModels.length }}</span>
+                <ChevronDown :size="16" aria-hidden="true" />
+              </summary>
+              <ul class="detail-expanded asset-list">
+                <li v-for="model in assetModels" :key="`${model.kind}:${model.name}`">
+                  <GenerationModelName :model="model" />
+                  <span class="model-meta">
+                    <span class="model-kind"
+                      >{{ model.kind
+                      }}<template v-if="model.version"> · {{ model.version }}</template></span
+                    >
+                    <span v-if="model.hash" class="model-hash" :title="model.hash">{{
+                      model.hash
+                    }}</span>
+                  </span>
+                </li>
+              </ul>
+            </details>
+          </div>
+        </template>
+      </div>
+
+      <section class="detail-file">
+        <div class="detail-section-heading"><h3>File information</h3></div>
+        <dl class="detail-list">
+          <div v-if="details">
+            <dt>Dimensions</dt>
+            <dd>{{ details.width }} × {{ details.height }} px</dd>
+          </div>
+          <div v-if="details">
+            <dt>Format</dt>
+            <dd>{{ details.format.toUpperCase() }}</dd>
+          </div>
+          <div v-if="duration">
+            <dt>Duration</dt>
+            <dd>{{ duration }}</dd>
+          </div>
+          <div v-if="details?.frameRate">
+            <dt>Frame rate</dt>
+            <dd>{{ decimal.format(details.frameRate) }} fps</dd>
+          </div>
+          <div v-if="details?.videoCodec">
+            <dt>Video codec</dt>
+            <dd>{{ codecLabel(details.videoCodec) }}</dd>
+          </div>
+          <div v-if="details?.audioCodec">
+            <dt>Audio codec</dt>
+            <dd>{{ codecLabel(details.audioCodec) }}</dd>
+          </div>
+          <div>
+            <dt>Size</dt>
+            <dd>{{ size }}</dd>
+          </div>
+          <div>
+            <dt>Modified</dt>
+            <dd>{{ modified }}</dd>
+          </div>
+          <div>
+            <dt>Folder</dt>
+            <dd>{{ item.folder || "Library" }}</dd>
+          </div>
+        </dl>
+      </section>
+    </template>
   </aside>
 </template>

@@ -10,11 +10,12 @@ import {
   type MediaFilters,
   type MediaItem,
 } from "../shared/library";
+import { prefetchCivitaiModels } from "./civitai";
 import { mediaInspection, mediaVersion } from "./metadata";
 import { videoCapabilities } from "./video";
 
 // Bump when changes to normalization affect persisted search fields or facets.
-const parserVersion = 3;
+const parserVersion = 6;
 const batchSize = 24;
 const concurrentReaders = 4;
 
@@ -165,6 +166,7 @@ export function openGenerationIndex(db: Database) {
     for (const row of rows) {
       if (version.get(row.path)?.file_version !== row.file_version) continue;
       const generation = row.generation;
+      prefetchCivitaiModels(generation?.models ?? []);
       const result = put.run(
         row.path,
         row.file_version,

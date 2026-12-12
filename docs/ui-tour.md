@@ -70,21 +70,52 @@ appear in regular browsing.
 
 ## 4. Inspect an image
 
-![Castle image preview with a filmstrip, the generation prompt, model, and expanded sampler settings](screenshots/image-details.jpg)
+![Castle image preview with a Civitai-linked model, version, hash, and Raw data action](screenshots/image-details.jpg)
 
 Select an image to open its preview. Use the arrows, the filmstrip, or the
 Left and Right arrow keys to move through the gallery. Press Escape or use the
 close button to return. The download button saves the original file.
 
-The **Details** panel puts the prompt and model near the top. Use **Copy** to
-reuse a prompt and **Show full prompt** when the text is shortened. Expand the
-negative prompt, sampler settings, or LoRA list as needed. File information
-shows dimensions, format, size, modification time, and the folder.
+The **Details** panel puts the prompt and model near the top. The model list
+shows the checkpoint first, followed by LoRAs and supporting assets. Versions
+and hashes sit on the right side of each row. Long model names are shortened
+with an ellipsis; hover a name to see the full value. When Image Walker can
+identify the model on Civitai, the name becomes a link with an external-link
+icon. The link tooltip keeps the local model name and identifies the Civitai
+model page.
+
+![Raw data view showing the details response as formatted JSON](screenshots/raw-data.jpg)
+
+Choose **Raw data** to replace the normal details with the complete API response
+as pretty-printed JSON. This exposes fields that are not shown in the regular
+panel, including ADetailer, Hires, ControlNet, and other extra settings. Choose
+**Details** to return, or **Copy** to copy the JSON.
+
+Model links come from three sources:
+
+1. Civitai resource metadata embedded in the image.
+2. ComfyUI model sidecars (`*.metadata.json`) next to local model files.
+3. A Civitai model lookup by hash.
+
+Civitai lookups run in the background when folder pages are browsed and while
+generation metadata is indexed. When a lookup is unavailable, the model name
+stays plain and the rest of the details panel still works. Set
+`IMAGE_WALKER_CIVITAI_LOOKUP=0` to disable outbound lookups entirely.
+
+Civitai gallery downloads sometimes store model information in a folder-level
+`metadata.json` instead of each image. Image Walker reads that manifest too, so
+albums such as DreamShaper still show the model link and hash when the
+individual image has no embedded model name. Images with no generation metadata
+at all show the album model by itself.
+
+Use **Copy** to reuse a prompt and **Show full prompt** when the text is
+shortened. Expand the negative prompt, sampler settings, or text encoder/VAE
+list as needed. File information shows dimensions, format, size, modification
+time, and the folder.
 
 When an image includes an editable ComfyUI workflow, its card offers the original
 workflow JSON for download. An embedded API graph is available separately when
-present. The DreamShaper screenshot shows Stable Diffusion generation metadata,
-including the checkpoint, seed, and sampler.
+present.
 
 Videos show a frame from the clip with a play icon. Playback starts when you open
 a video. If the browser blocks playback with sound, it starts muted when allowed.
@@ -108,5 +139,19 @@ images or videos into that folder through your normal file workflow, then use
 the refresh icon beside **Folder info** to scan again. Metadata is indexed in the
 background, so new images can appear before their generation fields are
 searchable.
+
+## 7. Civitai model metadata
+
+For local ComfyUI models, point `IMAGE_WALKER_MODELS` at the folder containing
+your model directories (or leave it unset when the default `models` folder sits
+next to `IMAGE_WALKER_LIBRARY`). Image Walker reads the `*.metadata.json`
+sidecars for model names, versions, Civitai model/version IDs, and hashes.
+
+For Civitai gallery downloads, a folder-level `metadata.json` can supply the
+model even when the images themselves do not. Images without a recorded model
+hash still show the album’s checkpoint and link.
+
+Civitai lookups are enabled by default. Set `IMAGE_WALKER_CIVITAI_LOOKUP=0` to
+keep model hashes local and leave model names unlinked.
 
 [Back to setup instructions](../README.md#run-locally)

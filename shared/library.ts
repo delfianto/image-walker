@@ -41,6 +41,10 @@ export interface GenerationModel {
   kind: "Checkpoint" | "Diffusion model" | "Model" | "LoRA" | "Text encoder" | "VAE";
   name: string;
   strength?: string;
+  hash?: string;
+  version?: string;
+  url?: string;
+  linkName?: string;
 }
 
 export interface GenerationSetting {

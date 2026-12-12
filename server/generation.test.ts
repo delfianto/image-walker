@@ -71,6 +71,131 @@ test("follows modular sampling and LoRA links to generation details", () => {
   expect(result?.apiGraph?.nodes).toBe(8);
 });
 
+test("turns hash metadata into readable model hashes instead of raw JSON", () => {
+  const result = interpretGeneration(
+    {
+      parameters:
+        'A city at dusk\nSteps: 20, Sampler: Euler, Seed: 5, Hashes: {"model":"CACFF0DD25","LORA:moss-image/control/accel-kromoss-opd-priming-8step-dmd":"4F34B6B9D8"}',
+    },
+    "city.png",
+  );
+  expect(result?.models).toContainEqual({
+    kind: "LoRA",
+    name: "moss-image/control/accel-kromoss-opd-priming-8step-dmd",
+    strength: undefined,
+    hash: "4F34B6B9D8",
+  });
+  expect(result?.extraSettings).toContainEqual({
+    label: "Checkpoint hash",
+    value: "CACFF0DD25",
+  });
+  expect(result?.extraSettings.some((setting) => setting.label === "Hashes")).toBe(false);
+});
+
+test("attaches checkpoint and LoRA hashes to their models", () => {
+  const result = interpretGeneration(
+    {
+      parameters:
+        'A city at dusk\nSteps: 20, Sampler: Euler, Seed: 5, Model: kromoss, Hashes: {"model":"CACFF0DD25","lora:grain.safetensors":"AABBCCDD","embed:EasyNegative":"11223344"}',
+    },
+    "city.png",
+  );
+  expect(result?.models).toContainEqual({
+    kind: "Checkpoint",
+    name: "kromoss",
+    hash: "CACFF0DD25",
+  });
+  expect(result?.models).toContainEqual({
+    kind: "LoRA",
+    name: "grain.safetensors",
+    strength: undefined,
+    hash: "AABBCCDD",
+  });
+  expect(result?.extraSettings).toContainEqual({
+    label: "Embedding hash · EasyNegative",
+    value: "11223344",
+  });
+  expect(result?.extraSettings.some((setting) => setting.label === "Hashes")).toBe(false);
+});
+
+test("reconstructs Civitai links from resource metadata", () => {
+  const result = interpretGeneration(
+    {
+      parameters:
+        'A city at dusk\nSteps: 8, Sampler: euler, CFG scale: 1, Seed: 1, Civitai resources: [{"type":"checkpoint","modelVersionId":3112728,"modelName":"LUSTIFY! [NSFW checkpoint]","modelVersionName":"v10 (Krea 2)"},{"type":"lora","weight":0.8,"modelVersionId":3430328,"modelName":"Malfoid","modelVersionName":"v1.0"}]',
+    },
+    "city.jpg",
+  );
+  expect(result?.models).toContainEqual({
+    kind: "Checkpoint",
+    name: "LUSTIFY! [NSFW checkpoint]",
+    version: "v10 (Krea 2)",
+    url: "https://civitai.com/model-versions/3112728",
+  });
+  expect(result?.models).toContainEqual({
+    kind: "LoRA",
+    name: "Malfoid",
+    strength: "0.8",
+    version: "v1.0",
+    url: "https://civitai.com/model-versions/3430328",
+  });
+});
+
+test("attaches a Model hash to the checkpoint for Civitai lookup", () => {
+  const result = interpretGeneration(
+    {
+      parameters:
+        'A city at dusk\nSteps: 8, Sampler: Euler, Scheduler: Simple, CFG scale: 1, Seed: 1, Model: krea2TurboINT8, Model hash: 289dd56716, Lora hashes: "Krea2M4lfoid: 177880c00d8b"',
+    },
+    "city.png",
+  );
+  expect(result?.models).toContainEqual({
+    kind: "Checkpoint",
+    name: "krea2TurboINT8",
+    hash: "289dd56716",
+  });
+  expect(result?.models).toContainEqual({
+    kind: "LoRA",
+    name: "Krea2M4lfoid",
+    strength: undefined,
+    hash: "177880c00d8b",
+  });
+});
+
+test("reads AIR entries inside Civitai resources JSON", () => {
+  const result = interpretGeneration(
+    {
+      parameters:
+        'A city at dusk\nSteps: 8, Sampler: euler, CFG scale: 1, Seed: 1, Model: base, Lora hashes: "grain: aabbcc11", Civitai resources: [{"weight":1.0,"air":"urn:air:krea2:lora:civitai:3021116@3430328"}]',
+    },
+    "city.png",
+  );
+  expect(result?.models).toContainEqual({
+    kind: "LoRA",
+    name: "grain",
+    strength: "1",
+    hash: "aabbcc11",
+    url: "https://civitai.com/models/3021116?modelVersionId=3430328",
+  });
+});
+
+test("links an AIR resource to the matching local model", () => {
+  const result = interpretGeneration(
+    {
+      parameters:
+        "A city at dusk\nSteps: 8, Sampler: euler, CFG scale: 1, Seed: 1, Model: krea2, Civitai resources: air: urn:air:krea2:checkpoint:civitai:573152@3112728",
+    },
+    "city.png",
+  );
+  expect(result?.models).toEqual([
+    {
+      kind: "Checkpoint",
+      name: "krea2",
+      url: "https://civitai.com/models/573152?modelVersionId=3112728",
+    },
+  ]);
+});
+
 test("recognizes Stable Diffusion metadata and ignores unrelated or malformed comments", () => {
   const result = interpretGeneration(
     {

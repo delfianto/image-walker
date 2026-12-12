@@ -1,6 +1,7 @@
 import { isFolderRoute } from "../shared/gallery-route";
 import { facetKinds, readLibraryView, readMediaFilters } from "../shared/library";
 import { resolve } from "node:path";
+import { resolveCivitaiHashes } from "./civitai";
 import { LibraryError, openLibrary } from "./library";
 import { mediaInspection } from "./metadata";
 import { videoCapabilities } from "./video";
@@ -65,6 +66,10 @@ const server = Bun.serve({
           );
         case "/api/generation-index":
           return Response.json(await library.indexStatus());
+        case "/api/civitai":
+          return Response.json(await resolveCivitaiHashes(searchParams.getAll("hash")), {
+            headers: { "Cache-Control": "private, max-age=3600" },
+          });
         case "/api/facets": {
           const kind = facetKinds.find((kind) => kind === searchParams.get("kind"));
           if (!kind) throw new LibraryError("This filter is not available.", 400);

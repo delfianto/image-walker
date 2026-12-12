@@ -165,6 +165,19 @@ export async function openLibrary(source: string | undefined, storage: string) {
   let activeScan: Promise<void> | undefined;
   let lastScan = 0;
   let root: string | undefined;
+  const prefetched = new Set<string>();
+
+  function prefetchVisibleItems(items: MediaItem[]) {
+    const currentRoot = root;
+    if (!currentRoot) return;
+    for (const item of items.slice(0, 12)) {
+      if (item.kind !== "image") continue;
+      const key = `${item.path}:${item.modified}:${item.bytes}`;
+      if (prefetched.has(key)) continue;
+      prefetched.add(key);
+      void mediaInspection(join(currentRoot, item.path), item.name, item.kind).catch(() => {});
+    }
+  }
 
   async function refresh(force: boolean) {
     if (!source) throw new LibraryError("No media folder has been configured.", 503);
@@ -276,6 +289,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
       });
     const hasNext = items.length > pageSize;
     if (hasNext) items.pop();
+    prefetchVisibleItems(items);
     const last = items.at(-1);
     const next =
       hasNext && last

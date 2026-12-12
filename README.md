@@ -7,8 +7,10 @@ previews and searchable generation metadata.
 
 Open a folder to see its contents, switch to **Feed** to scroll by folder, or use
 **Wall** for a continuous image grid. Select an image to inspect its prompt,
-model, and embedded workflow when available. **Search prompts** and **Filters**
-find matching images across the current folder and its subfolders.
+models, and embedded workflow when available. Model rows show versions and
+hashes, link to Civitai when the model can be identified, and include a **Raw
+data** view for the complete metadata response. **Search prompts** and
+**Filters** find matching images across the current folder and its subfolders.
 
 [Take the illustrated UI tour](docs/ui-tour.md) for the browsing modes, filters,
 image details, and the mobile layout.
@@ -28,6 +30,12 @@ Set `IMAGE_WALKER_LIBRARY` in `.env` to the server folder you want to browse.
 To add media, copy it into that folder or one of its subfolders. Open
 `http://127.0.0.1:5174` for development, or run `bun run build` followed by
 `bun run start` for the production build on port 4180.
+
+Local model sidecars are read from `IMAGE_WALKER_MODELS`, which defaults to the
+`models` folder next to `IMAGE_WALKER_LIBRARY`. Set
+`IMAGE_WALKER_CIVITAI_LOOKUP=0` to disable outbound Civitai lookups. Civitai
+gallery downloads with a folder-level `metadata.json` are linked from that
+manifest even when the images have no embedded model name.
 
 The app uses Vue, Tailwind CSS, daisyUI, Vite+, and TypeScript 7. Bun serves the
 library API and the production build. SQLite stores the directory and file

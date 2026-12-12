@@ -1,9 +1,13 @@
 import type { Stats } from "node:fs";
 import { stat } from "node:fs/promises";
+import { dirname } from "node:path";
 import { parse } from "exifr";
 import sharp from "sharp";
 import type { MediaDetails, MediaItem } from "../shared/library";
+import { albumMetadata, applyAlbum } from "./albums";
+import { applyCivitaiCache, prefetchCivitaiModels } from "./civitai";
 import { interpretGeneration, jsonObject, type EmbeddedGeneration } from "./generation";
+import { enrichGeneration } from "./models";
 import { probeVideo } from "./video";
 
 const maxFieldLength = 4 * 1024 * 1024;
@@ -36,6 +40,18 @@ function decodeExif(value: unknown) {
     .trim();
 }
 
+async function interpretAndEnrich(embedded: EmbeddedGeneration, name: string, file: string) {
+  const generation = applyAlbum(
+    interpretGeneration(embedded, name),
+    await albumMetadata(dirname(file)),
+  );
+  if (!generation) return null;
+  await enrichGeneration(generation);
+  applyCivitaiCache(generation);
+  prefetchCivitaiModels(generation.models);
+  return generation;
+}
+
 async function inspectImage(file: string, name: string): Promise<Inspection> {
   const metadata = await sharp(file).metadata();
   const embedded: EmbeddedGeneration = {};
@@ -45,7 +61,12 @@ async function inspectImage(file: string, name: string): Promise<Inspection> {
   }
 
   if (metadata.exif && keys.some((key) => !embedded[key])) {
-    const tags: Record<string, unknown> | undefined = await parse(metadata.exif, {
+    // Sharp includes the JPEG "Exif\0\0" marker; exifr expects the TIFF payload after it.
+    const exif =
+      metadata.exif.subarray(0, 6).toString("latin1") === "Exif\u0000\u0000"
+        ? metadata.exif.subarray(6)
+        : metadata.exif;
+    const tags: Record<string, unknown> | undefined = await parse(exif, {
       pick: ["Make", "Model", "ImageDescription", "UserComment"],
       reviveValues: false,
     }).catch(() => undefined);
@@ -66,13 +87,14 @@ async function inspectImage(file: string, name: string): Promise<Inspection> {
     }
   }
 
+  const generation = await interpretAndEnrich(embedded, name, file);
   return {
     details: {
       format:
         metadata.format === "heif" && metadata.compression === "av1" ? "avif" : metadata.format,
       width: metadata.autoOrient.width,
       height: metadata.autoOrient.height,
-      generation: interpretGeneration(embedded, name),
+      generation,
     },
     embedded,
   };
@@ -113,8 +135,9 @@ export function videoGenerationFields(tags: Record<string, string>) {
 async function inspectVideo(file: string, name: string): Promise<Inspection> {
   const { tags, ...properties } = await probeVideo(file);
   const embedded = videoGenerationFields(tags);
+  const generation = await interpretAndEnrich(embedded, name, file);
   return {
-    details: { ...properties, generation: interpretGeneration(embedded, name) },
+    details: { ...properties, generation },
     embedded,
   };
 }
@@ -137,6 +160,10 @@ export async function mediaInspection(
   if (cached) {
     cache.delete(key);
     cache.set(key, cached);
+    if (cached.details.generation) {
+      applyCivitaiCache(cached.details.generation);
+      prefetchCivitaiModels(cached.details.generation.models);
+    }
     return cached;
   }
   let job = pending.get(key);
@@ -160,5 +187,10 @@ export async function mediaInspection(
       .finally(() => pending.delete(key));
     pending.set(key, job);
   }
-  return job;
+  const inspection = await job;
+  if (inspection.details.generation) {
+    applyCivitaiCache(inspection.details.generation);
+    prefetchCivitaiModels(inspection.details.generation.models);
+  }
+  return inspection;
 }

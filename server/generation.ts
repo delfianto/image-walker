@@ -284,13 +284,315 @@ function comfyGeneration(
 }
 
 const csvFields = /^([\w][\w /+()-]*):\s*(.*)$/s;
+const hashListFields = new Set(["lora hashes", "ti hashes"]);
+
+type HashKind = "checkpoint" | "lora" | "vae" | "clip" | "embedding" | "other";
+interface ModelHash {
+  kind: HashKind;
+  name?: string;
+  hash: string;
+}
+
+const normalizedModelName = (name: string) =>
+  name
+    .replaceAll("\\", "/")
+    .replace(/\.(?:safetensors|ckpt|pt|pth|bin|gguf)$/i, "")
+    .toLowerCase();
+
+function sameModelName(left: string, right: string) {
+  const a = normalizedModelName(left);
+  const b = normalizedModelName(right);
+  return a === b || a.split("/").at(-1) === b.split("/").at(-1);
+}
+
+const civitaiKinds: Record<string, GenerationModel["kind"]> = {
+  checkpoint: "Checkpoint",
+  lora: "LoRA",
+  locon: "LoRA",
+  lycoris: "LoRA",
+  vae: "VAE",
+  textencoder: "Text encoder",
+  text_encoder: "Text encoder",
+};
+
+interface CivitaiResource {
+  kind: GenerationModel["kind"];
+  name?: string;
+  version?: string;
+  strength?: string;
+  modelId?: number;
+  versionId?: number;
+  url?: string;
+}
+
+const positiveInteger = (value: unknown) => {
+  const number = typeof value === "number" ? value : Number(value);
+  return Number.isInteger(number) && number > 0 ? number : undefined;
+};
+
+function civitaiUrl(modelId?: number, versionId?: number) {
+  if (modelId && versionId)
+    return `https://civitai.com/models/${modelId}?modelVersionId=${versionId}`;
+  if (versionId) return `https://civitai.com/model-versions/${versionId}`;
+  if (modelId) return `https://civitai.com/models/${modelId}`;
+  return undefined;
+}
+
+function readCivitaiResources(resources?: string, metadata?: string): CivitaiResource[] {
+  const found = new Map<string, CivitaiResource>();
+  const add = (resource: CivitaiResource) => {
+    if (!resource.url) return;
+    const id = `${resource.kind}:${resource.versionId ?? resource.modelId ?? resource.url}`;
+    const existing = found.get(id);
+    if (!existing) found.set(id, resource);
+    else {
+      existing.name ??= resource.name;
+      existing.version ??= resource.version;
+      existing.strength ??= resource.strength;
+      existing.modelId ??= resource.modelId;
+      existing.versionId ??= resource.versionId;
+    }
+  };
+
+  const addUrn = (value: string, strength?: string) => {
+    for (const match of value.matchAll(/([a-z][\w-]*):civitai:(\d+)(?:@(\d+))?/gi)) {
+      const kind = civitaiKinds[match[1]!.toLowerCase()];
+      if (!kind) continue;
+      const modelId = positiveInteger(match[2]);
+      const versionId = positiveInteger(match[3]);
+      add({
+        kind,
+        ...(strength ? { strength } : {}),
+        ...(modelId ? { modelId } : {}),
+        ...(versionId ? { versionId } : {}),
+        url: civitaiUrl(modelId, versionId),
+      });
+    }
+  };
+
+  const addJson = (raw?: string) => {
+    if (!raw) return false;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return false;
+    }
+    const entries = Array.isArray(parsed) ? parsed : object(parsed)?.resources;
+    if (!Array.isArray(entries)) return false;
+    for (const entry of entries) {
+      const item = object(entry);
+      if (!item) continue;
+      const strength = scalar(item.weight ?? item.strength);
+      const air = text(item.air);
+      if (air) addUrn(air, strength);
+      const kind = civitaiKinds[text(item.type)?.toLowerCase() ?? ""];
+      if (!kind) continue;
+      const modelId = positiveInteger(item.modelId);
+      const versionId = positiveInteger(item.modelVersionId);
+      const name = text(item.modelName);
+      const version = text(item.modelVersionName);
+      add({
+        kind,
+        ...(name ? { name } : {}),
+        ...(version ? { version } : {}),
+        ...(strength ? { strength } : {}),
+        ...(modelId ? { modelId } : {}),
+        ...(versionId ? { versionId } : {}),
+        url: civitaiUrl(modelId, versionId),
+      });
+    }
+    return true;
+  };
+
+  const parsedResources = addJson(resources);
+  if (!parsedResources && resources) addUrn(resources);
+  addJson(metadata);
+  return [...found.values()];
+}
+
+function readHashes(fields: Map<string, string>, objectHashes?: RecordValue): ModelHash[] {
+  const found = new Map<string, ModelHash>();
+  const add = (rawKey: string, value: unknown) => {
+    const hash = text(value) ?? scalar(value);
+    if (!hash) return;
+    const key = rawKey.trim();
+    const prefixed = /^(lora|embed|embedding|ti):\s*(.+)$/i.exec(key);
+    const name = prefixed?.[2]?.trim();
+    const lower = key.toLowerCase();
+    const kind: HashKind = prefixed
+      ? /^lora$/i.test(prefixed[1]!)
+        ? "lora"
+        : "embedding"
+      : lower === "model" || lower === "checkpoint"
+        ? "checkpoint"
+        : lower === "vae"
+          ? "vae"
+          : lower === "clip"
+            ? "clip"
+            : "other";
+    const entry: ModelHash = { kind, ...(name ? { name } : {}), hash };
+    const id = `${kind}:${name?.toLowerCase() ?? ""}`;
+    if (!found.has(id)) found.set(id, entry);
+  };
+
+  for (const [key, value] of Object.entries(objectHashes ?? {})) add(key, value);
+  for (const [field, prefix] of [
+    ["Lora hashes", "lora"],
+    ["TI hashes", "embed"],
+  ] as const) {
+    for (const part of (fields.get(field) ?? "").split(",")) {
+      const colon = part.lastIndexOf(":");
+      if (colon < 1) continue;
+      const name = part.slice(0, colon).trim();
+      const hash = part.slice(colon + 1).trim();
+      if (name) add(`${prefix}:${name}`, hash);
+    }
+  }
+  return [...found.values()];
+}
+
+function findHash(hashes: ModelHash[], kind: HashKind, name?: string) {
+  if (kind === "checkpoint") return hashes.find((entry) => entry.kind === kind);
+  if (!name) return undefined;
+  const exact = hashes.find(
+    (entry) =>
+      entry.kind === kind &&
+      entry.name &&
+      normalizedModelName(entry.name) === normalizedModelName(name),
+  );
+  if (exact) return exact;
+  const base = normalizedModelName(name).split("/").at(-1);
+  const matches = hashes.filter(
+    (entry) =>
+      entry.kind === kind &&
+      entry.name &&
+      normalizedModelName(entry.name).split("/").at(-1) === base,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+const hashLabels: Record<HashKind, string> = {
+  checkpoint: "Checkpoint hash",
+  lora: "LoRA hash",
+  vae: "VAE hash",
+  clip: "Text encoder hash",
+  embedding: "Embedding hash",
+  other: "Hash",
+};
+
+function hashLabel(entry: ModelHash) {
+  const label = hashLabels[entry.kind];
+  return entry.name && entry.kind !== "checkpoint" ? `${label} · ${entry.name}` : label;
+}
+
+const readableKeys: Record<string, string> = {
+  lora: "LoRA",
+  embed: "Embedding",
+  embedding: "Embedding",
+  ti: "Embedding",
+  model: "Checkpoint",
+  checkpoint: "Checkpoint",
+  vae: "VAE",
+  clip: "Text encoder",
+};
+
+function readableKey(key: string) {
+  const prefixed = /^(lora|embed|embedding|ti|model|checkpoint|vae|clip):\s*(.+)$/i.exec(key);
+  if (prefixed)
+    return `${readableKeys[prefixed[1]!.toLowerCase()] ?? prefixed[1]} · ${prefixed[2]!.trim()}`;
+  return key;
+}
+
+function readableJson(value: unknown, depth = 0): string | undefined {
+  const literal = scalar(value);
+  if (literal !== undefined) return literal;
+  if (depth >= 3) return undefined;
+  if (Array.isArray(value)) {
+    const parts = value
+      .map((item) => readableJson(item, depth + 1))
+      .filter((item): item is string => Boolean(item));
+    return parts.length ? parts.join(", ") : undefined;
+  }
+  const record = object(value);
+  if (!record) return undefined;
+  const parts = Object.entries(record).flatMap(([key, item]) => {
+    const readable = readableJson(item, depth + 1);
+    return readable === undefined ? [] : [`${readableKey(key)}: ${readable}`];
+  });
+  return parts.length ? parts.join(" · ") : undefined;
+}
+
+function readableSetting(value: string) {
+  if (!/^[[{]/.test(value.trim())) return value;
+  try {
+    return readableJson(JSON.parse(value)) ?? value;
+  } catch {
+    return value;
+  }
+}
+
+// Split the WebUI parameter line without cutting commas inside quoted strings or JSON.
+function splitParameterFields(line: string) {
+  const fields: string[] = [];
+  let start = 0;
+  let quoted = false;
+  let depth = 0;
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index];
+    if (quoted) {
+      if (char === "\\") index++;
+      else if (char === '"') quoted = false;
+      continue;
+    }
+    if (char === '"') quoted = true;
+    else if (char === "{" || char === "[") depth++;
+    else if (char === "}" || char === "]") depth = Math.max(0, depth - 1);
+    else if (char === "," && depth === 0) {
+      fields.push(line.slice(start, index));
+      start = index + 1;
+    }
+  }
+  fields.push(line.slice(start));
+  return fields;
+}
+
+function applyCivitaiResources(models: GenerationModel[], resources: CivitaiResource[]) {
+  for (const resource of resources) {
+    let target = models.find(
+      (model) =>
+        model.kind === resource.kind && resource.name && sameModelName(model.name, resource.name),
+    );
+    target ??= models.find((model) => model.kind === resource.kind && !model.url);
+    if (!target && resource.kind === "Checkpoint") {
+      const bases = models.filter(
+        (model) => model.kind === "Diffusion model" || model.kind === "Model",
+      );
+      if (bases.length === 1 && !bases[0]!.url) target = bases[0];
+    }
+    if (!target) {
+      if (!resource.name) continue;
+      models.push({
+        kind: resource.kind,
+        name: resource.name,
+        ...(resource.strength && resource.kind === "LoRA" ? { strength: resource.strength } : {}),
+        ...(resource.version ? { version: resource.version } : {}),
+        ...(resource.url ? { url: resource.url } : {}),
+      });
+      continue;
+    }
+    if (resource.url) target.url ??= resource.url;
+    if (resource.version) target.version ??= resource.version;
+    if (resource.kind === "LoRA" && resource.strength) target.strength ??= resource.strength;
+  }
+}
 
 function webUiGeneration(raw?: string) {
   if (!raw) return null;
   const lines = raw.trim().split(/\r?\n/);
   const fields = new Map<string, string>();
   const last = lines.at(-1) ?? "";
-  for (const field of last.match(/(?:[^,"{}]|"(?:\\.|[^"\\])*"|\{[^}]*\})+/g) ?? []) {
+  for (const field of splitParameterFields(last)) {
     const match = csvFields.exec(field.trim());
     if (match?.[1] && match[2]) fields.set(match[1], match[2].replace(/^"(.*)"$/s, "$1"));
   }
@@ -300,26 +602,51 @@ function webUiGeneration(raw?: string) {
   const marker = /(?:^|\n)Negative prompt:\s*/i.exec(body);
   const positive = text(marker ? body.slice(0, marker.index) : body);
   const negative = text(marker ? body.slice(marker.index + marker[0].length) : undefined);
+  const objectHashes = jsonObject(fields.get("Hashes"));
+  const hashes = readHashes(fields, objectHashes);
+  const usedHashes = new Set<ModelHash>();
   const models: GenerationModel[] = [];
   const checkpoint = fields.get("Model");
-  if (checkpoint) models.push({ kind: "Checkpoint", name: checkpoint });
+  const checkpointHash = findHash(hashes, "checkpoint");
+  const fieldCheckpointHash = text(fields.get("Model hash")) ?? text(fields.get("Checkpoint hash"));
+  if (checkpoint) {
+    if (checkpointHash) usedHashes.add(checkpointHash);
+    const hash = checkpointHash?.hash ?? fieldCheckpointHash;
+    models.push({
+      kind: "Checkpoint",
+      name: checkpoint,
+      ...(hash ? { hash } : {}),
+    });
+  }
   const loras = new Map<string, string | undefined>();
   for (const match of body.matchAll(/<lora:([^:>]+):([+-]?(?:\d+(?:\.\d+)?|\.\d+))>/gi)) {
     const name = match[1]?.trim();
     if (name) loras.set(name, match[2]);
   }
   // Some WebUI savers strip inline LoRA tags and preserve the asset names in their hashes.
-  const hashNames = [
-    ...Array.from(
-      (fields.get("Lora hashes") ?? "").matchAll(/(?:^|,)\s*([^:]+):\s*[a-f\d]+(?=\s*(?:,|$))/gi),
-      (match) => match[1]?.trim(),
-    ),
-    ...Object.keys(jsonObject(fields.get("Hashes")) ?? {})
-      .filter((key) => key.startsWith("lora:"))
-      .map((key) => key.slice(5).trim()),
-  ];
-  for (const name of hashNames) if (name && !loras.has(name)) loras.set(name, undefined);
-  for (const [name, strength] of loras) models.push({ kind: "LoRA", name, strength });
+  for (const entry of hashes) {
+    if (entry.kind !== "lora" || !entry.name) continue;
+    if (![...loras.keys()].some((name) => sameModelName(name, entry.name!))) {
+      loras.set(entry.name, undefined);
+    }
+  }
+  for (const [name, strength] of loras) {
+    const loraHash = findHash(hashes, "lora", name);
+    if (loraHash) usedHashes.add(loraHash);
+    models.push({
+      kind: "LoRA",
+      name,
+      strength,
+      ...(loraHash ? { hash: loraHash.hash } : {}),
+    });
+  }
+  applyCivitaiResources(
+    models,
+    readCivitaiResources(fields.get("Civitai resources"), fields.get("Civitai metadata")),
+  );
+  const hashSettings = hashes
+    .filter((entry) => !usedHashes.has(entry))
+    .map((entry) => ({ label: hashLabel(entry), value: entry.hash }));
   const labels: Record<string, string> = {
     Seed: "Seed",
     Steps: "Steps",
@@ -333,9 +660,17 @@ function webUiGeneration(raw?: string) {
     const value = fields.get(key);
     return value ? [{ label, value }] : [];
   });
-  const extraSettings = [...fields].flatMap(([label, value]) =>
-    Object.hasOwn(labels, label) || label === "Model" ? [] : [{ label, value }],
-  );
+  const extraSettings = [
+    ...hashSettings,
+    ...[...fields].flatMap(([label, value]) =>
+      Object.hasOwn(labels, label) ||
+      label === "Model" ||
+      hashListFields.has(label.toLowerCase()) ||
+      (label.toLowerCase() === "hashes" && objectHashes)
+        ? []
+        : [{ label, value: readableSetting(value) }],
+    ),
+  ];
   return {
     positive: positive ? [positive] : [],
     negative: negative ? [negative] : [],
