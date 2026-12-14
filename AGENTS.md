@@ -42,10 +42,9 @@ serves one configured library and binds to localhost by default.
 | Development          | `server/dev.ts` runs the Bun API and Vite+ together. `vite.config.ts` configures Vue, Tailwind, and the API proxy.                                          |
 
 Use Bun and the checked-in `bun.lock`. Use Vue 3 Composition API with
-`<script setup lang="ts">`, strict TypeScript 7, Tailwind CSS, daisyUI, and Vite+.
-`package.json` is the source of truth for versions. Vue type checking uses the
-TypeScript 7 content mapper configured in `tsconfig.json`; keep that integration
-working when upgrading the toolchain.
+`<script setup lang="ts">`, strict TypeScript, Tailwind CSS, daisyUI, and Vite+.
+`package.json` is the source of truth for versions. Vue type checking uses
+`vue-tsc` for both TypeScript and Vue templates.
 
 ## Storage and API invariants
 

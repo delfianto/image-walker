@@ -12,11 +12,5 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true
   },
-  "contentMappers": [
-    {
-      "package": "@vue/content-mapper",
-      "extensions": [".vue"]
-    }
-  ],
   "include": ["src", "server", "shared", "vite.config.ts"]
 }
