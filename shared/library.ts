@@ -101,6 +101,7 @@ export interface GenerationDetails {
 }
 
 export interface MediaDetails {
+  comfy?: string | null;
   format: string;
   width: number;
   height: number;

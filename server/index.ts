@@ -1,3 +1,4 @@
+import { destination } from "./comfy";
 import { readJson, readFavoriteChange } from "./favorites";
 import { isFolderRoute } from "../shared/gallery-route";
 import { facetKinds, readLibraryView, readMediaFilters } from "../shared/library";
@@ -105,7 +106,13 @@ const server = Bun.serve({
             throw new LibraryError("The file metadata could not be read.", 422);
           });
           if (pathname === "/api/details") {
-            return Response.json(inspection.details, { headers: { "Cache-Control": "no-cache" } });
+            return Response.json(
+              {
+                ...inspection.details,
+                comfy: inspection.details.generation?.workflow ? destination() : null,
+              },
+              { headers: { "Cache-Control": "no-cache" } },
+            );
           }
           const workflow = pathname === "/api/workflow";
           const metadata = inspection.details.generation;

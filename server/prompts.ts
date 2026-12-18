@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { stat } from "node:fs/promises";
 import { mediaInspection, mediaVersion } from "./metadata";
+import { destination, transfer } from "./comfy";
 import { invalid, text } from "./workspace";
 import type { GalleryItem, MediaItem } from "../shared/library";
 type Ref = { path: string; version: string };
@@ -38,6 +39,21 @@ export function promptStore(
     if (action === "deletePrompt") {
       db.query("DELETE FROM prompts WHERE library_id=? AND id=?").run(id, text(input.key));
       return {};
+    }
+    if (action === "transfer") {
+      const target = destination();
+      if (!target || target !== input.destination)
+        invalid("ComfyUI destination changed. Reopen the preview.");
+      const { path, version } = checked(input.item);
+      const { file, item } = await original(path);
+      const inspection = await mediaInspection(file, item.name, item.kind);
+      if (
+        !inspection.details.generation?.workflow ||
+        !inspection.embedded.workflow ||
+        mediaVersion(await stat(file)) !== version
+      )
+        invalid("Workflow unavailable. Refresh the library.");
+      return transfer(inspection.embedded.workflow, target);
     }
     const title = text(input.title, 160);
     const notes = String(input.notes ?? "");

@@ -115,3 +115,20 @@ at about 299 MiB RSS. Two exact copies ranked first, followed by recompression
 and resizing. A related gallery screenshot outranked a center crop. This small
 sample does not measure general retrieval quality. Only the 24 highest-scoring
 matches in the active scope are shown.
+
+## Optional ComfyUI handoff
+
+Set `IMAGE_WALKER_COMFYUI` to a trusted ComfyUI HTTP(S) origin reachable
+from the Image Walker **server**. For example, use `http://127.0.0.1:8188`
+only when the service is reachable on that loopback interface. In Docker,
+use an appropriate private service address. Omit the setting to disable it.
+No credentials, path prefixes, redirects or automatic retries are supported.
+
+For editable workflows, **Send to ComfyUI** asks before transferring the
+original workflow JSON, including embedded node inputs, prompts and paths.
+It saves a new uniquely named file via ComfyUI's
+[user data endpoint](https://github.com/Comfy-Org/ComfyUI/blob/master/app/user_manager.py)
+with overwriting disabled. It does not queue a generation. No source image
+or separate API graph is attached. The limit is 4 MiB with an eight-second
+timeout. If the outcome is unclear, check the destination before retrying.
+Use the original workflow download when this endpoint is unsupported.

@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 16/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 5/5** · **P2 — 4/6**
+**Overall — 17/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 5/5** · **P2 — 5/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -30,7 +30,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Done    | Local CPU benchmark, opt-in and disabled states, source exclusion and index removal                                                                                          |
 | [x]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Done    | Scoped Euler total and linked gallery matched. 30,000-row synthetic SQLite plans and summary took 44 ms locally.                                                             |
 | [x]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Done    | 28 tests, sidecar hashes, missing roots, symlinks, renamed weights and mobile-accessible check                                                                               |
-| [ ]  | D5  | [ComfyUI handoff](#d5-comfyui-handoff)                                             | P2       | C4                           | L      | Planned | —                                                                                                                                                                            |
+| [x]  | D5  | [ComfyUI handoff](#d5-comfyui-handoff)                                             | P2       | C4                           | L      | Done    | 29 tests including mock receiver, browser cancel and confirmed byte-identical handoff                                                                                        |
 | [ ]  | D6  | [Multiple library roots](#d6-multiple-library-roots)                               | P2       | A2, C2                       | L      | Planned | —                                                                                                                                                                            |
 
 ### How to maintain the tracker
@@ -313,11 +313,11 @@ Treat each item as a separate project. Start with a small feasibility test and r
 
 ### D5 ComfyUI handoff
 
-- [ ] Verify supported integration methods against the target ComfyUI version. Decide whether the browser or server connects and document the consequences for containers and remote browsers.
-- [ ] Keep integration disabled by default. Limit destinations to explicitly configured trusted endpoints. Define origin checks, timeout behavior and handling of credentials before enabling a connection.
-- [ ] Offer **Send to ComfyUI** only for supported data. Show the destination, payload type and any files that would leave Image Walker. Require an explicit action for each transfer.
-- [ ] Distinguish copying a prompt, importing an editable workflow and submitting an API graph. The initial integration must never queue a generation. If import is unsupported, offer the existing download action.
-- [ ] Handle unreachable targets, incompatible formats, large payloads and ambiguous responses. Do not automatically replay a transfer with unknown status.
+- [x] Verify supported integration methods against the target ComfyUI version. Decide whether the browser or server connects and document the consequences for containers and remote browsers.
+- [x] Keep integration disabled by default. Limit destinations to explicitly configured trusted endpoints. Define origin checks, timeout behavior and handling of credentials before enabling a connection.
+- [x] Offer **Send to ComfyUI** only for supported data. Show the destination, payload type and any files that would leave Image Walker. Require an explicit action for each transfer.
+- [x] Distinguish copying a prompt, importing an editable workflow and submitting an API graph. The initial integration must never queue a generation. If import is unsupported, offer the existing download action.
+- [x] Handle unreachable targets, incompatible formats, large payloads and ambiguous responses. Do not automatically replay a transfer with unknown status.
 
 **Acceptance** — Verify with a local test receiver that no request occurs before the user acts, only the intended payload is sent and no generation is queued. The normal workflow download remains usable with integration disabled or offline.
 

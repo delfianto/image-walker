@@ -7,7 +7,32 @@ import { useWorkspace } from "../workspace";
 import GenerationModelName from "./GenerationModelName.vue";
 import PromptText from "./PromptText.vue";
 
-const { open } = useWorkspace();
+const { open, api } = useWorkspace();
+const transferMessage = ref("");
+const sending = ref(false);
+async function handoff() {
+  const destination = details.value?.comfy;
+  if (
+    !destination ||
+    sending.value ||
+    !confirm(
+      `Send the editable workflow JSON for ${props.item.name} to ${destination}? It may include prompts, local paths and node settings. No media or API graph will be sent. No generation will run.`,
+    )
+  )
+    return;
+  sending.value = true;
+  try {
+    const { name } = await api<{ name: string }>("transfer", {
+      destination,
+      item: { path: props.item.path, revision: props.item.revision },
+    });
+    transferMessage.value = "Saved in ComfyUI as " + name;
+  } catch (e) {
+    transferMessage.value = (e as Error).message;
+  } finally {
+    sending.value = false;
+  }
+}
 const props = defineProps<{ item: MediaItem }>();
 const details = ref<MediaDetails | null>(null);
 const loading = ref(true);
@@ -285,6 +310,13 @@ onUnmounted(() => {
             </div>
           </div>
 
+          <template v-if="details?.comfy && generation.workflow">
+            <button class="btn btn-sm" @click="handoff" :disabled="sending">
+              {{ sending ? "Sending workflow…" : "Send to ComfyUI" }}
+            </button>
+            <p class="detail-message">Editable JSON to {{ details.comfy }}. Saves a file only.</p>
+            <p role="status">{{ transferMessage }}</p></template
+          >
           <button class="btn btn-sm" @click="open('Prompts', [item])">Save prompt</button>
           <button class="btn btn-sm" @click="copySettings">
             {{ settingsCopied ? "Settings copied" : "Copy generation settings" }}

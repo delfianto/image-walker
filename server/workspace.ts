@@ -177,9 +177,14 @@ export function openWorkspace(
     if (input.libraryId !== id) throw new LibraryError("Library changed. Reload this page.", 409);
     if (
       typeof input.action === "string" &&
-      ["listPrompts", "readPrompt", "savePrompt", "deletePrompt", "editPrompt"].includes(
-        input.action,
-      )
+      [
+        "transfer",
+        "listPrompts",
+        "readPrompt",
+        "savePrompt",
+        "deletePrompt",
+        "editPrompt",
+      ].includes(input.action)
     )
       return prompts(id, input);
     if (input.action === "resolve") {
