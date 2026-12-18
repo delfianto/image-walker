@@ -10,7 +10,8 @@ import {
   Play,
   X,
 } from "@lucide/vue";
-import { onUnmounted, onMounted, ref, watch } from "vue";
+import { useSlideshow } from "../slideshow";
+import { toRef, onUnmounted, onMounted, ref, watch } from "vue";
 import { mediaUrl, type GalleryItem as MediaItem } from "../../shared/library";
 
 import { preference } from "../preferences";
@@ -23,6 +24,7 @@ import MediaDetailsPanel from "./MediaDetailsPanel.vue";
 const props = defineProps<{
   item: MediaItem | null;
   pins: MediaItem[];
+  advance: (signal: AbortSignal) => Promise<"next" | "end" | "error">;
   nearby: MediaItem[];
   position: number;
   total: number;
@@ -35,6 +37,8 @@ const emit = defineEmits<{
   step: [delta: number];
   select: [item: MediaItem];
 }>();
+const slides = useSlideshow(toRef(props, "item"), props.advance);
+const { playing, seconds, ready, message, pause } = slides;
 const dialog = ref<HTMLDialogElement | null>(null);
 const video = ref<HTMLVideoElement | null>(null);
 const failed = ref(false);
@@ -125,6 +129,7 @@ function onKeys(event: KeyboardEvent) {
         : 0;
   if (delta) {
     event.preventDefault();
+    pause();
     emit("step", delta);
   }
 }
@@ -151,7 +156,7 @@ function onKeys(event: KeyboardEvent) {
       class="preview"
       :style="{ '--panel-width': panelWidth + 'px' }"
     >
-      <header>
+      <header @click="pause">
         <div class="preview-title">
           <h2 id="preview-title">{{ item.name }}</h2>
           <span>{{ item.folder || "Library" }} · {{ position }} of {{ total }}</span>
@@ -180,7 +185,7 @@ function onKeys(event: KeyboardEvent) {
           class="btn btn-ghost btn-square"
           aria-label="Pin for comparison"
           :aria-pressed="pins.some((p) => p.path === item?.path)"
-          :disabled="pins.length >= 2 && !pins.some((p) => p.path === item?.path)"
+          :disabled="pins.length >= 4 && !pins.some((p) => p.path === item?.path)"
           title="Pin for comparison"
           @click="emit('pin', item)"
         >
@@ -208,20 +213,23 @@ function onKeys(event: KeyboardEvent) {
       <FavoriteError />
       <div class="pin-status" v-if="pins.length && item.kind === 'image'" role="status">
         {{
-          pins.length === 2
-            ? "Close preview to compare or unpin an image to replace it."
+          pins.length >= 2
+            ? pins.length + " images pinned. Close preview to compare or remove pins."
             : "One image pinned. Pin another to compare."
         }}
       </div>
       <div class="preview-body" :class="{ 'with-details': showDetails }">
         <div class="preview-viewer">
-          <div class="preview-stage">
+          <div class="preview-stage" @pointerdown="pause" @wheel.passive="pause">
             <button
               class="btn btn-circle preview-previous"
               type="button"
               aria-label="Previous item"
               :disabled="!previous"
-              @click="emit('step', -1)"
+              @click="
+                pause();
+                emit('step', -1);
+              "
             >
               <ChevronLeft :size="21" />
             </button>
@@ -229,7 +237,14 @@ function onKeys(event: KeyboardEvent) {
               <p v-if="failed">
                 This file can’t be previewed in your browser. You can download the original.
               </p>
-              <ImageViewport v-else-if="item.kind === 'image'" :key="item.path" :item="item" />
+              <ImageViewport
+                @ready="ready = true"
+                @failed="slides.failed"
+                @move="pause"
+                v-else-if="item.kind === 'image'"
+                :key="item.path"
+                :item="item"
+              />
               <video
                 v-else
                 :key="item.path"
@@ -247,12 +262,29 @@ function onKeys(event: KeyboardEvent) {
               type="button"
               aria-label="Next item"
               :disabled="!next"
-              @click="emit('step', 1)"
+              @click="
+                pause();
+                emit('step', 1);
+              "
             >
               <ChevronRight :size="21" />
             </button>
           </div>
-          <nav v-if="nearby.length > 1" class="preview-filmstrip" aria-label="Nearby media">
+          <div v-if="item.kind === 'image' && total > 1" class="slide-controls">
+            <button class="btn btn-xs btn-ghost" :disabled="!ready" @click="slides.toggle">
+              {{ playing ? "Pause slideshow" : "Play slideshow" }}
+            </button>
+            <select v-model.number="seconds" aria-label="Seconds per slide">
+              <option v-for="n in [1, 3, 5, 10, 30]" :key="n" :value="n">{{ n }} s</option>
+            </select>
+            <span role="status">{{ message }}</span>
+          </div>
+          <nav
+            @click="pause"
+            v-if="nearby.length > 1"
+            class="preview-filmstrip"
+            aria-label="Nearby media"
+          >
             <button
               v-for="neighbor in nearby"
               :key="neighbor.path"
@@ -289,7 +321,13 @@ function onKeys(event: KeyboardEvent) {
           @keydown.left.stop.prevent="panelWidth = Math.min(640, panelWidth + 16)"
           @keydown.right.stop.prevent="panelWidth = Math.max(288, panelWidth - 16)"
         ></div>
-        <MediaDetailsPanel v-if="showDetails" :key="item.path" :item="item" />
+        <MediaDetailsPanel
+          @pointerdown="pause"
+          @focusin="pause"
+          v-if="showDetails"
+          :key="item.path"
+          :item="item"
+        />
       </div>
     </div>
   </dialog>

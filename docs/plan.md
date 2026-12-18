@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 6/18 complete** · **First release — 5/5** · **Remaining P0 — 1/2** · **P1 — 0/5** · **P2 — 0/6**
+**Overall — 7/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 0/5** · **P2 — 0/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -20,7 +20,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | A4  | [Compare two images](#a4-compare-two-images)                                       | P0       | A1, A3                       | M      | Done    | [eae556f](https://github.com/delfianto/image-walker/commit/eae556f) src/compare.test.ts, Chromium cross-folder pins, compare, swap, focus return and linked zoom             |
 | [x]  | A5  | [First release verification](#a5-first-release-verification)                       | P0       | A1–A4                        | S      | Done    | Production build eae556f, see first release evidence record                                                                                                                  |
 | [x]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Done    | Indexed summary test, Chromium display settings, 320 px overflow, resize, 1945 px Back restoration                                                                           |
-| [ ]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Planned | —                                                                                                                                                                            |
+| [x]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Done    | Chromium 1280/320, four panes, active pair, slider endpoints, slideshow pause and page boundary                                                                              |
 | [ ]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Planned | —                                                                                                                                                                            |
 | [ ]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Planned | —                                                                                                                                                                            |
 | [ ]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Planned | —                                                                                                                                                                            |
@@ -185,11 +185,11 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 
 ### B2 Advanced comparison and review
 
-- [ ] Extend the A4 tray to four images. Pair each candidate with a selectable reference. Support a 2×2 desktop grid and a mobile reference/candidate switcher. Preserve stable labels when removing a slot.
-- [ ] Add a two-image before/after slider with keyboard and pointer control. Use a shared canvas with proportional scaling, visible padding and a reset. Never stretch one image to match another.
-- [ ] Cap simultaneous full-resolution loads. Start with thumbnails and load originals for visible panes on demand. Release unused image resources when closing or replacing a pane.
-- [ ] Add an opt-in preview slideshow with play, pause, adjustable interval and a clear end state. Pause on tab hide, manual inspection or load failure. Respect reduced motion and skip videos in the initial image-only slideshow.
-- [ ] Use the existing pagination path when reaching the last loaded item. Wait for the next image to load before restarting the timer. Stop when the folder or filter changes.
+- [x] Extend the A4 tray to four images. Pair each candidate with a selectable reference. Support a 2×2 desktop grid and a mobile reference/candidate switcher. Preserve stable labels when removing a slot.
+- [x] Add a two-image before/after slider with keyboard and pointer control. Use a shared canvas with proportional scaling, visible padding and a reset. Never stretch one image to match another.
+- [x] Cap simultaneous full-resolution loads. Start with thumbnails and load originals for visible panes on demand. Release unused image resources when closing or replacing a pane.
+- [x] Add an opt-in preview slideshow with play, pause, adjustable interval and a clear end state. Pause on tab hide, manual inspection or load failure. Respect reduced motion and skip videos in the initial image-only slideshow.
+- [x] Use the existing pagination path when reaching the last loaded item. Wait for the next image to load before restarting the timer. Stop when the folder or filter changes.
 
 **Acceptance** — Four images with different aspect ratios remain readable. The slider works at either extreme and at the midpoint. Switching references updates the diff. The slideshow progresses across a page boundary without duplicate requests and stops on close.
 

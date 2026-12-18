@@ -182,7 +182,7 @@ and sampling passes. It works offline, as do favorites and comparison.
 
 ![Comparison showing prompt changes in two test images](screenshots/comparison.jpg)
 
-Select two images and choose **Compare**. To compare across folders, open
+Select two to four images and choose **Compare**. To compare across folders, open
 the first image and choose **Pin for comparison**. Close the preview and
 repeat in another folder. Choose **Open comparison** in the bottom bar.
 Pins last until you remove them, reload the page or change libraries.
@@ -202,3 +202,17 @@ files may need a refresh after indexing finishes. In Wall, **Masonry layout**
 fits images into columns in newest-first order. **Reset** restores the current
 view's size and the shared display options. Use **Collapse sidebar** on desktop
 for more room. Display choices stay in this browser.
+
+## 11. Review a batch or play a slideshow
+
+Compare up to four images. Choose a **Reference** and a **Candidate** to set
+the pair used for differences. Other panes use thumbnails until selected.
+Choose **Before / after** to overlay the pair. Drag the divider or focus the
+range control and use the arrow keys. **Reset split** returns to halfway.
+The images keep their proportions, so differently shaped images may have
+padding. Choose **Show grid** to return.
+
+From an image preview, choose the interval beside **Play slideshow**. Playback
+starts from the current image, skips videos and continues across pages. The
+timer waits for each image to load. Zooming, changing items manually or hiding
+the tab pauses playback. Closing the preview stops playback.

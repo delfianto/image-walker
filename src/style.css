@@ -1530,3 +1530,17 @@ h1 {
     max-height: 22dvh;
   }
 }
+.slide-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+}
+.slide-controls select {
+  background: var(--surface);
+  padding: 0.3rem;
+  border-radius: 0.5rem;
+}

@@ -3,18 +3,19 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { mediaUrl, type GalleryItem, type MediaDetails } from "../../shared/library";
 import { compareDetails, words } from "../compare";
 import { fitView } from "../viewport";
+import BeforeAfter from "./BeforeAfter.vue";
 import ImageViewport from "./ImageViewport.vue";
 import FavoriteButton from "./FavoriteButton.vue";
 import FavoriteError from "./FavoriteError.vue";
 
-const props = defineProps<{ items: GalleryItem[] }>();
-const emit = defineEmits<{ close: []; swap: []; remove: [item: GalleryItem] }>();
+const props = defineProps<{ items: GalleryItem[]; labels: Map<string, string> }>();
+const emit = defineEmits<{ close: []; remove: [item: GalleryItem] }>();
 const dialog = ref<HTMLDialogElement>();
 const linked = ref(false),
   only = ref(true),
   active = ref(0);
 const view = ref(fitView);
-const data = ref<Record<string, MediaDetails | null>>({});
+const data = ref<Record<string, MediaDetails | null>>(Object.create(null));
 const narrow = ref(false);
 const small = matchMedia("(max-width: 750px)");
 function resize() {
@@ -31,6 +32,7 @@ onUnmounted(() => {
 });
 const tasks = new Map<string, AbortController>();
 async function details(item: GalleryItem) {
+  tasks.get(item.path)?.abort();
   const task = new AbortController();
   tasks.set(item.path, task);
   delete data.value[item.path];
@@ -43,12 +45,16 @@ async function details(item: GalleryItem) {
     if (!task.signal.aborted) data.value[item.path] = null;
   }
 }
+const reference = ref(0),
+  candidate = ref(1),
+  slider = ref(false);
+const pair = computed(() => [props.items[reference.value], props.items[candidate.value]]);
 watch(
-  () => props.items.map((item) => item.path),
+  () => pair.value.map((item) => item.path),
   (_, __, cleanup) => {
-    data.value = {};
+    data.value = Object.create(null);
     view.value = fitView;
-    for (const item of props.items) void details(item);
+    for (const item of pair.value) void details(item);
     cleanup(() => {
       for (const task of tasks.values()) task.abort();
       tasks.clear();
@@ -56,7 +62,25 @@ watch(
   },
   { immediate: true },
 );
-const pair = computed(() => props.items.slice(0, 2));
+const ordered = computed(() => [
+  ...pair.value,
+  ...props.items.filter((item) => !pair.value.includes(item)),
+]);
+function swap() {
+  const previous = reference.value;
+  reference.value = candidate.value;
+  candidate.value = previous;
+  active.value = reference.value;
+}
+function choose(index: number, first: boolean) {
+  if (index === (first ? candidate : reference).value) swap();
+  else (first ? reference : candidate).value = index;
+  active.value = index;
+}
+function label(item: GalleryItem) {
+  return props.labels.get(item.path);
+}
+
 const sections = computed(() => {
   const [a, b] = pair.value;
   const left = data.value[a.path],
@@ -81,12 +105,29 @@ const sides = ["a", "b"] as const;
   <dialog ref="dialog" class="comparison" aria-label="Compare images" @close="emit('close')">
     <header>
       <strong>Compare</strong>
-      <button class="btn btn-sm" @click="emit('swap')">Swap</button>
-      <label><input type="checkbox" v-model="linked" /> Link zoom and pan</label>
+      <button class="btn btn-sm" @click="swap">Swap</button>
+      <button class="btn btn-sm" :aria-pressed="slider" @click="slider = !slider">
+        {{ slider ? "Show grid" : "Before / after" }}
+      </button>
+      <label v-if="!slider"><input type="checkbox" v-model="linked" /> Link zoom and pan</label>
       <button class="btn btn-sm" autofocus @click="dialog?.close()">Close comparison</button>
     </header>
     <FavoriteError />
-    <div v-if="narrow" class="switch">
+    <div class="pair-select" v-if="items.length > 2">
+      <label v-for="side in sides" :key="side"
+        >{{ side === "a" ? "Reference" : "Candidate" }}
+        <select
+          :value="side === 'a' ? reference : candidate"
+          @change="choose(Number(($event.target as HTMLSelectElement).value), side === 'a')"
+        >
+          <option v-for="(item, i) in items" :key="item.path" :value="i">
+            {{ label(item) }} · {{ item.name }}
+          </option>
+        </select>
+      </label>
+    </div>
+    <BeforeAfter v-if="slider" :pair="pair" />
+    <div v-if="narrow && !slider" class="switch">
       <button
         v-for="(item, i) in items"
         :key="item.path"
@@ -94,14 +135,14 @@ const sides = ["a", "b"] as const;
         :aria-pressed="active === i"
         @click="active = i"
       >
-        {{ String.fromCharCode(65 + i) }} · {{ item.name }}
+        {{ label(item) }} · {{ item.name }}
       </button>
     </div>
-    <div class="panes">
-      <template v-for="(item, i) in items" :key="item.path">
-        <section v-if="!narrow || active === i">
+    <div v-if="!slider" class="panes" :class="{ quad: items.length > 2 }">
+      <template v-for="item in ordered" :key="item.path">
+        <section v-if="!narrow || items[active] === item">
           <header>
-            <strong :title="item.path">{{ String.fromCharCode(65 + i) }} · {{ item.name }}</strong>
+            <strong :title="item.path">{{ label(item) }} · {{ item.name }}</strong>
             <FavoriteButton :item="item" />
             <button
               class="btn btn-xs"
@@ -112,7 +153,18 @@ const sides = ["a", "b"] as const;
             </button>
           </header>
           <div class="canvas">
+            <button
+              v-if="!pair.includes(item)"
+              class="thumbnail"
+              :aria-label="'Compare with ' + item.name"
+              @click="choose(items.indexOf(item), false)"
+            >
+              <img :src="mediaUrl('thumbnail', item)" :alt="item.name" /><span
+                >Compare with {{ label(pair[0]) }}</span
+              >
+            </button>
             <ImageViewport
+              v-else
               :item="item"
               :linked="linked ? view : undefined"
               @move="linked && (view = $event)"
@@ -147,7 +199,7 @@ const sides = ["a", "b"] as const;
       <div v-for="(row, index) in section.rows" :key="index" class="difference">
         <strong>{{ row.label }}</strong>
         <div v-for="side in sides" :key="side">
-          <b>{{ side.toUpperCase() }} · </b>
+          <b>{{ label(pair[side === "a" ? 0 : 1]) }} · </b>
           <template v-if="row.parts && row[side]">
             <template v-for="(part, j) in row.parts" :key="j"
               ><template v-if="part.side === 'both'">{{ part.text }}</template
@@ -165,6 +217,46 @@ const sides = ["a", "b"] as const;
   </dialog>
 </template>
 <style scoped>
+.pair-select {
+  display: flex;
+  gap: 0.6rem;
+  margin-block: 0.5rem;
+}
+.pair-select label {
+  min-width: 0;
+  flex: 1;
+}
+.pair-select select {
+  width: 100%;
+  border: 1px solid var(--line);
+  padding: 0.35rem;
+  border-radius: 0.4rem;
+  background: var(--surface);
+}
+.thumbnail {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.thumbnail span {
+  position: absolute;
+  inset: auto 0 0.3rem;
+  margin: auto;
+  width: fit-content;
+  padding: 0.25rem 0.6rem;
+  background: var(--surface);
+  border-radius: 1rem;
+}
+@media (min-width: 751px) {
+  .quad .canvas {
+    height: clamp(11rem, 26dvh, 25rem);
+  }
+}
 .comparison {
   margin: auto;
   width: min(96vw, 95rem);

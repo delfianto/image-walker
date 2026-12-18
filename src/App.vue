@@ -64,10 +64,24 @@ const { wall, layout, collapsed, size, hearts } = useDisplay(
 const libraryId = ref("");
 const { selected, notice, toggle, clear, selectLoaded, reconcile } = useSelection(media);
 const pins = ref<MediaItem[]>([]);
+const labels = ref(new Map<string, string>());
+watch(
+  () => pins.value.map((item) => item.path),
+  (paths) => {
+    for (const path of labels.value.keys()) if (!paths.includes(path)) labels.value.delete(path);
+    const used = new Set(labels.value.values());
+    const free = ["A", "B", "C", "D"].filter((label) => !used.has(label));
+    for (const path of paths) if (!labels.value.has(path)) labels.value.set(path, free.shift()!);
+  },
+  { flush: "pre" },
+);
 const comparing = ref(false);
 const pinError = ref("");
 const canCompare = computed(
-  () => selected.size === 2 && [...selected.values()].every((item) => item.kind === "image"),
+  () =>
+    selected.size >= 2 &&
+    selected.size <= 4 &&
+    [...selected.values()].every((item) => item.kind === "image"),
 );
 function removePin(item: MediaItem) {
   comparing.value = false;
@@ -75,15 +89,15 @@ function removePin(item: MediaItem) {
 }
 function pin(item: MediaItem) {
   if (pins.value.some((entry) => entry.path === item.path)) removePin(item);
-  else if (pins.value.length < 2) pins.value.push(item);
+  else if (pins.value.length < 4) pins.value.push(item);
 }
-async function openComparison(items = pins.value) {
+async function openComparison(items = [...pins.value]) {
   const task = request;
   if (!task) return;
   pinError.value = "";
   try {
     const stale = await checkItems(items, libraryId.value, task.signal);
-    if (task.signal.aborted) return;
+    if (task.signal.aborted || items.length < 2) return;
     if (stale.size) {
       pins.value = items.filter((item) => !stale.has(item.path));
       pinError.value = "A pinned file changed. Refresh and pin it again.";
@@ -308,7 +322,13 @@ async function loadFolder(refresh = false) {
   }
 }
 
-async function loadMore() {
+let pendingPage: Promise<void> | undefined;
+function loadMore() {
+  if (loadingMore.value) return pendingPage;
+  pendingPage = fetchMore();
+  return pendingPage;
+}
+async function fetchMore() {
   if (!next.value || loading.value || loadingMore.value || !request) return;
   loadingMore.value = true;
   loadMoreError.value = "";
@@ -344,6 +364,23 @@ function restoreLocation() {
   route.value = readLocation();
 }
 
+async function advanceSlide(signal: AbortSignal): Promise<"next" | "end" | "error"> {
+  const current = preview.value;
+  let index = previewIndex.value + 1;
+  while (current && preview.value === current && !signal.aborted) {
+    while (index < media.value.length) {
+      if (media.value[index].kind === "image") {
+        previewIndex.value = index;
+        return "next";
+      }
+      index++;
+    }
+    if (!next.value) return "end";
+    await loadMore();
+    if (loadMoreError.value) return "error";
+  }
+  return "end";
+}
 async function stepPreview(delta: number) {
   const current = preview.value;
   const target = previewIndex.value + delta;
@@ -722,7 +759,7 @@ watch(
           >
             <img :src="mediaUrl('thumbnail', item)" alt="" /><span>{{ item.name }}</span> ×
           </button>
-          <button v-if="pins.length === 2" class="btn btn-primary btn-sm" @click="openComparison()">
+          <button v-if="pins.length >= 2" class="btn btn-primary btn-sm" @click="openComparison()">
             Open comparison
           </button>
           <span v-else>Pin another image to compare</span>
@@ -735,7 +772,7 @@ watch(
           >
             Compare
           </button>
-          <span v-if="!canCompare">Select two images to compare</span>
+          <span v-if="!canCompare">Select 2–4 images to compare</span>
           <button
             class="btn btn-sm"
             :disabled="busy"
@@ -766,6 +803,7 @@ watch(
   <MediaPreview
     :item="preview"
     :pins="pins"
+    :advance="advanceSlide"
     @pin="pin"
     :nearby="nearby"
     :position="previewIndex + 1"
@@ -779,7 +817,7 @@ watch(
   <Comparison
     v-if="comparing"
     :items="pins"
-    @swap="pins = pins.toReversed()"
+    :labels="labels"
     @remove="removePin"
     @close="comparing = false"
   />
