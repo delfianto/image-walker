@@ -10,6 +10,12 @@ const rows = ref<ExplorerModel[]>([]),
   offset = ref(0),
   loading = ref(false);
 const stats = ref<{ kind: string; name: string; amount: number }[]>([]);
+const inventory = ref<{ status: string; reason: string; file?: string; triggers?: string[] }>();
+function check(identity: string) {
+  void run(async () => {
+    inventory.value = await api("inventory", { identity });
+  });
+}
 const active = ref("");
 const href = galleryHref(route.value);
 watch([kind, search], () => (offset.value = 0));
@@ -42,6 +48,7 @@ watch(
 function inspect(identity: string) {
   void run(async () => {
     stats.value = await api("models", { href, identity });
+    inventory.value = undefined;
     active.value = identity;
   });
 }
@@ -78,6 +85,15 @@ function inspect(identity: string) {
       {{ m.inferred }} album associations
     </p>
     <template v-if="active === m.identity">
+      <div class="tool-row">
+        <button class="btn btn-sm" @click="check(m.identity)">
+          {{ inventory ? "Rescan inventory" : "Check local inventory" }}
+        </button>
+        <template v-if="inventory"
+          ><strong>{{ inventory.status }}</strong> {{ inventory.file }} · {{ inventory.reason }}
+          {{ inventory.triggers?.join(", ") }}</template
+        >
+      </div>
       <a v-if="m.url" class="link" :href="m.url" target="_blank" rel="noopener noreferrer"
         >Civitai</a
       >

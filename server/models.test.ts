@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { symlink, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GenerationDetails } from "../shared/library";
-import { enrichGeneration } from "./models";
+import { inventory, enrichGeneration } from "./models";
 
 test("enriches models from ComfyUI metadata sidecars", async () => {
   const work = await mkdtemp(join(tmpdir(), "image-walker-models-test-"));
@@ -54,6 +54,35 @@ test("enriches models from ComfyUI metadata sidecars", async () => {
       url: "https://civitai.com/models/3021116?modelVersionId=3435645",
       linkName: "Malfoid (Genderbent Draco Malfoy meme character)",
     });
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});
+
+test("inventory checks model files by sidecar identity and skips symlinks", async () => {
+  const work = await mkdtemp(join(tmpdir(), "iw-inventory-"));
+  const root = join(work, "models");
+  const model = { name: "Oak", hash: "0123456789" };
+  try {
+    expect((await inventory(model, [root])).status).toBe("Unknown");
+    await mkdir(root);
+    await writeFile(join(work, "Oak.ckpt"), "fixture");
+    await symlink(join(work, "Oak.ckpt"), join(root, "Oak.ckpt"));
+    expect((await inventory(model, [root])).status).toBe("Missing");
+    await writeFile(join(root, "Other.ckpt"), "fixture");
+    await writeFile(
+      join(root, "Other.metadata.json"),
+      JSON.stringify({ sha256: model.hash, trainedWords: ["ink"] }),
+    );
+    expect(await inventory(model, [root])).toMatchObject({
+      status: "Available",
+      file: "Other.ckpt",
+      triggers: ["ink"],
+    });
+    await writeFile(join(root, "Other.metadata.json"), JSON.stringify({ sha256: "fedcba987654" }));
+    expect((await inventory(model, [root])).status).toBe("Missing");
+    await writeFile(join(root, "Oak.pt"), "fixture");
+    expect((await inventory(model, [root])).status).toBe("Possible match");
   } finally {
     await rm(work, { recursive: true, force: true });
   }

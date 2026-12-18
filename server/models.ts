@@ -1,4 +1,5 @@
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, resolve, basename } from "node:path";
+import { realpath, readdir, stat } from "node:fs/promises";
 import type { GenerationDetails, GenerationModel } from "../shared/library";
 
 interface ModelSidecar {
@@ -73,6 +74,7 @@ function parseSidecar(value: unknown): ModelSidecar | null {
 
 async function readSidecar(kind: GenerationModel["kind"], name: string, roots: string[]) {
   const relative = name.replaceAll("\\", "/").replace(/^\/+/, "");
+  if (relative.split("/").some((p) => p === ".." || p === ".")) return null;
   const withoutExtension = relative.replace(/\.(?:safetensors|ckpt|pt|pth|bin|gguf)$/i, "");
   const candidates = new Set<string>();
   for (const root of roots) {
@@ -85,18 +87,26 @@ async function readSidecar(kind: GenerationModel["kind"], name: string, roots: s
     }
   }
   for (const path of candidates) {
-    const file = Bun.file(path);
-    if (!(await file.exists())) continue;
-    return parseSidecar(await file.json().catch(() => null));
+    const sidecar = await safeSidecar(path);
+    if (sidecar) return sidecar;
   }
   return null;
 }
 
-function modelSidecar(kind: GenerationModel["kind"], name: string, roots: string[]) {
-  const key = `${roots.join("\0")}\0${kind}\0${name}`;
+async function safeSidecar(path: string) {
+  const full = resolve(path);
+  if ((await realpath(full).catch(() => null)) !== full) return null;
+  const info = await stat(full).catch(() => null);
+  if (!info?.isFile() || info.size > 2 * 1024 * 1024) return null;
+  const key = JSON.stringify([full, info.ino, info.ctimeMs, info.size]);
   let job = cache.get(key);
   if (!job) {
-    job = readSidecar(kind, name, roots).catch(() => null);
+    job = Bun.file(full)
+      .slice(0, 2 * 1024 * 1024)
+      .json()
+      .then(parseSidecar)
+      .catch(() => null);
+    if (cache.size >= 1024) cache.delete(cache.keys().next().value!);
     cache.set(key, job);
   }
   return job;
@@ -105,7 +115,7 @@ function modelSidecar(kind: GenerationModel["kind"], name: string, roots: string
 export async function enrichGeneration(generation: GenerationDetails, roots = modelRoots()) {
   await Promise.all(
     generation.models.map(async (model) => {
-      const sidecar = await modelSidecar(model.kind, model.name, roots);
+      const sidecar = await readSidecar(model.kind, model.name, roots);
       if (!sidecar) return;
       if (sidecar.triggers) model.triggers = sidecar.triggers;
       if (sidecar.hash) model.hash ??= sidecar.hash;
@@ -113,4 +123,69 @@ export async function enrichGeneration(generation: GenerationDetails, roots = mo
       if (sidecar.name) model.linkName ??= sidecar.name;
     }),
   );
+}
+
+type Reference = { name: string; hash?: string | null; url?: string | null };
+const weights = /\.(safetensors|ckpt|gguf|pth|pt|bin)$/i;
+function stem(name: string) {
+  return basename(name.replaceAll("\\", "/")).replace(weights, "").normalize("NFC").toLowerCase();
+}
+export async function inventory(reference: Reference, roots = modelRoots()) {
+  let incomplete = !roots.length,
+    unidentified = false;
+  const hash = reference.hash?.toLowerCase();
+  const version = reference.url?.match(/[?&]modelVersionId=(\d+)/)?.[1];
+  const strong = !!(hash && /^[a-f0-9]{10,64}$/.test(hash));
+  let possible: string | undefined;
+  const folders = roots.map((root) => resolve(root));
+  let visited = 0;
+  for (const folder of folders) {
+    if ((await realpath(folder).catch(() => null)) !== folder) {
+      incomplete = true;
+      continue;
+    }
+    const entries = await readdir(folder, { withFileTypes: true }).catch(() => null);
+    if (!entries) {
+      incomplete = true;
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+      const path = join(folder, entry.name);
+      if (entry.isDirectory()) {
+        folders.push(path);
+        continue;
+      }
+      if (!entry.isFile() || !weights.test(entry.name)) continue;
+      if (++visited % 64 === 0) await Bun.sleep(1);
+      const meta = await safeSidecar(path.replace(weights, ".metadata.json"));
+      const sameName =
+        stem(reference.name) === stem(entry.name) ||
+        (!!meta?.name && stem(meta.name) === stem(reference.name));
+      const localHash = meta?.hash?.toLowerCase();
+      const localVersion = meta?.url?.match(/[?&]modelVersionId=(\d+)/)?.[1];
+      if (strong && localHash && hash!.slice(0, 10) !== localHash.slice(0, 10)) continue;
+      if (version && localVersion && version !== localVersion) continue;
+      if ((strong && localHash) || (version && localVersion)) {
+        return {
+          status: "Available",
+          reason: strong && localHash ? "Sidecar hash prefix matches." : "Sidecar version matches.",
+          file: entry.name,
+          triggers: meta?.triggers,
+        };
+      }
+      unidentified = true;
+      if (sameName) possible = entry.name;
+    }
+  }
+  if (possible)
+    return { status: "Possible match", file: possible, reason: "Only the name matches." };
+  if (incomplete || unidentified || (!strong && !version))
+    return {
+      status: "Unknown",
+      reason: incomplete
+        ? "Some model folders are unavailable."
+        : "Insufficient version or hash evidence.",
+    };
+  return { status: "Missing", reason: "No matching version in the scanned model folders." };
 }

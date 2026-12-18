@@ -5,6 +5,7 @@ import { visualJobs } from "./visual";
 import { promptStore } from "./prompts";
 import { favoriteMatch, ratingValue } from "./generation-index";
 import { analytics } from "./analytics";
+import { inventory } from "./models";
 import { scope, models } from "./explore";
 import { LibraryError } from "./library";
 
@@ -195,6 +196,15 @@ export function openWorkspace(
     if (input.action === "similarity") return similarity(id, input);
     if (input.action === "duplicates") return duplicates(id, input);
     if (input.action === "analytics") return analytics(db, scope(input));
+    if (input.action === "inventory") {
+      const row = db
+        .query<{ name: string; hash: string | null; url: string | null }, [string]>(
+          "SELECT name,hash,url FROM indexed_models WHERE identity=? LIMIT 1",
+        )
+        .get(text(input.identity));
+      if (!row) invalid("This reference is no longer indexed.");
+      return inventory(row);
+    }
     if (input.action === "models") return models(db, input);
     return change.immediate(id, input);
   };

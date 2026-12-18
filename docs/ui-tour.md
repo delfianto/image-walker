@@ -290,3 +290,13 @@ a value to open its gallery. Counts use distinct files, exclude album-only
 model references and group modification timestamps by UTC month. The longest
 side is measured after orientation. Tables show up to 30 values. Counts are
 recalculated when the panel opens or you choose **Refresh counts**.
+
+## 19. Check local models
+
+In **Models**, choose **Details** and **Check local inventory**. The server
+looks for local weights and checks their metadata sidecars. **Available**
+means a matching hash prefix or version was recorded. This is a sidecar
+match, not a verification of weight bytes. A name alone gives **Possible
+match**. Incomplete evidence or inaccessible directories give **Unknown**.
+**Missing** requires a specific reference and a complete search. A rescan
+refreshes sidecar information without downloading or executing any weights.

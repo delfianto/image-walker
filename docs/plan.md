@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 15/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 5/5** · **P2 — 3/6**
+**Overall — 16/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 5/5** · **P2 — 4/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -29,7 +29,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Done    | Seven transformation fixtures, comparison and persistent dismissal after restart                                                                                             |
 | [x]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Done    | Local CPU benchmark, opt-in and disabled states, source exclusion and index removal                                                                                          |
 | [x]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Done    | Scoped Euler total and linked gallery matched. 30,000-row synthetic SQLite plans and summary took 44 ms locally.                                                             |
-| [ ]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Planned | —                                                                                                                                                                            |
+| [x]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Done    | 28 tests, sidecar hashes, missing roots, symlinks, renamed weights and mobile-accessible check                                                                               |
 | [ ]  | D5  | [ComfyUI handoff](#d5-comfyui-handoff)                                             | P2       | C4                           | L      | Planned | —                                                                                                                                                                            |
 | [ ]  | D6  | [Multiple library roots](#d6-multiple-library-roots)                               | P2       | A2, C2                       | L      | Planned | —                                                                                                                                                                            |
 
@@ -304,10 +304,10 @@ Treat each item as a separate project. Start with a small feasibility test and r
 
 ### D4 Local model inventory
 
-- [ ] Inspect the existing model sidecar support in `server/models.ts`. Scope discovery to `IMAGE_WALKER_MODELS`, exclude symlinks and never expose an arbitrary filesystem browser.
-- [ ] Match inventory entries by reliable hash or version identity before falling back to names. Show **Available**, **Possible match**, **Missing** or **Unknown** with the reason. An inaccessible model directory cannot establish that a model is missing.
-- [ ] Add an inventory section to model details with version, local availability and available trigger words. Indicate missing workflow dependencies only when the reference can be resolved confidently.
-- [ ] Bound header reads and optional hashing work. Cache by file version. Do not execute model files or download missing assets automatically.
+- [x] Inspect the existing model sidecar support in `server/models.ts`. Scope discovery to `IMAGE_WALKER_MODELS`, exclude symlinks and never expose an arbitrary filesystem browser.
+- [x] Match inventory entries by reliable hash or version identity before falling back to names. Show **Available**, **Possible match**, **Missing** or **Unknown** with the reason. An inaccessible model directory cannot establish that a model is missing.
+- [x] Add an inventory section to model details with version, local availability and available trigger words. Indicate missing workflow dependencies only when the reference can be resolved confidently.
+- [x] Bound header reads and optional hashing work. Cache by file version. Do not execute model files or download missing assets automatically.
 
 **Acceptance** — Exercise matching hashes, same-name conflicts, renamed files, missing sidecars and an unavailable directory. Offline mode makes no external requests. A rescan updates the inventory without blocking gallery browsing.
 
