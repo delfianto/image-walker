@@ -70,3 +70,17 @@ test("closing during pagination prevents the next page from reopening the previe
   await pending;
   expect(viewer.preview.value).toBeNull();
 });
+
+test("filmstrip stays bounded and keeps the current item visible at both edges", async () => {
+  const { media, viewer } = setup();
+  media.value = Array.from({ length: 60 }, (_, i) => item(i + ".jpg"));
+  viewer.openPreview(media.value[0]);
+  expect(viewer.nearby.value).toHaveLength(25);
+  expect(viewer.nearby.value[0]).toBe(viewer.preview.value);
+  viewer.openPreview(media.value[30]);
+  expect(viewer.nearby.value[12]).toBe(viewer.preview.value);
+  viewer.openPreview(media.value[59]);
+  await nextTick();
+  expect(viewer.nearby.value.at(-1)?.path).toBe("last.jpg");
+  expect(viewer.nearby.value).toContain(viewer.preview.value!);
+});

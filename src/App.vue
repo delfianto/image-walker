@@ -27,7 +27,6 @@ const library = useLibrary(route, {
   refresh: () => refresh(),
 });
 const { libraryId, media, rootFolders, total, loading, next, loadingMore, loadMore } = library;
-const { navigate } = provideNavigation(route, library);
 const { collapsed, size, hearts } = useDisplay(
   computed(() => route.value.view),
   media,
@@ -36,6 +35,8 @@ const selection = useSelection(media);
 const { selected, notice, clear } = selection;
 const comparison = usePins(library);
 const { pins, labels, comparing, pin, removePin, openComparison } = comparison;
+const viewer = usePreview(library);
+const { navigate } = provideNavigation(route, library, viewer);
 const {
   preview,
   previewIndex,
@@ -47,7 +48,7 @@ const {
   refresh,
   stepPreview,
   advanceSlide,
-} = usePreview(library);
+} = viewer;
 
 const { panel, api, review } = provideWorkspace(
   libraryId,

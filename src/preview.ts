@@ -13,10 +13,18 @@ export function usePreview(
   let refreshAfterPreview = false;
   const sourceItem = ref<GalleryItem | null>(null);
   const preview = computed(() => sourceItem.value ?? media.value[previewIndex.value] ?? null);
+  // Keep thumbnail work bounded even after many Feed pages have loaded.
+  const radius = 12;
   const nearby = computed(() => {
     if (previewIndex.value < 0) return [];
-    const start = Math.max(0, Math.min(previewIndex.value - 2, media.value.length - 5));
-    return media.value.slice(start, start + 5);
+    const count = radius * 2 + 1;
+    const start = Math.max(0, Math.min(previewIndex.value - radius, media.value.length - count));
+    return media.value.slice(start, start + count);
+  });
+
+  watch(previewIndex, (index) => {
+    if (index >= 0 && index + radius >= media.value.length && next.value && !loadMoreError.value)
+      void loadMore();
   });
 
   function openSource(item: GalleryItem) {

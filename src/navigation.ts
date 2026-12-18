@@ -1,6 +1,7 @@
 import { inject, provide, onMounted, onUnmounted, watch, type InjectionKey, type Ref } from "vue";
 import { galleryHref, readGalleryLocation, type GalleryLocation } from "../shared/gallery-route";
-import type { MediaFilters } from "../shared/library";
+import type { GalleryItem, MediaFilters } from "../shared/library";
+import type { usePreview } from "./preview";
 import type { Library } from "./library";
 
 const key: InjectionKey<ReturnType<typeof provideNavigation>> = Symbol("navigation");
@@ -18,7 +19,11 @@ export function readLocation() {
   return current;
 }
 
-export function provideNavigation(route: Ref<GalleryLocation>, library: Library) {
+export function provideNavigation(
+  route: Ref<GalleryLocation>,
+  library: Library,
+  viewer: ReturnType<typeof usePreview>,
+) {
   const { loading, media, next, loadingMore, loadMoreError, loadFolder, loadMore } = library;
   function folderHref(folder: string, view = route.value.view, filters = route.value.filters) {
     return galleryHref({ folder, view, filters });
@@ -28,7 +33,8 @@ export function provideNavigation(route: Ref<GalleryLocation>, library: Library)
     const href = folderHref(folder, view, filters);
     if (location.pathname + location.search === href) return;
     rememberScroll();
-    history.pushState(null, "", href);
+    if (history.state?.viewer) history.replaceState(null, "", href);
+    else history.pushState(null, "", href);
     route.value = readLocation();
   }
 
@@ -67,16 +73,41 @@ export function provideNavigation(route: Ref<GalleryLocation>, library: Library)
   let scrollTimer: number | undefined;
   function rememberScroll() {
     window.clearTimeout(scrollTimer);
-    if (!loading.value && !restoring)
+    if (!loading.value && !restoring && !history.state?.viewer)
       history.replaceState({ top: window.scrollY, count: media.value.length }, "");
   }
   function savePosition() {
     window.clearTimeout(scrollTimer);
     scrollTimer = window.setTimeout(rememberScroll, 160);
   }
+  // One same-URL entry per viewing session. Stepping through images never
+  // pushes another entry or reloads the gallery underneath the dialog.
+  let lastViewed: GalleryItem | undefined;
+  let standalone = false;
+  watch(viewer.preview, (item, previous) => {
+    if (item) {
+      lastViewed = item;
+      standalone = !!viewer.sourceItem.value;
+      if (!history.state?.viewer) {
+        rememberScroll();
+        history.pushState({ ...history.state, viewer: true }, "");
+      }
+    } else if (previous && history.state?.viewer) {
+      history.back();
+    }
+  });
+
   function restoreLocation() {
     window.clearTimeout(scrollTimer);
-    route.value = readLocation();
+    const location = readLocation();
+    if (galleryHref(location) === galleryHref(route.value)) {
+      if (history.state?.viewer && lastViewed) {
+        if (standalone) viewer.openSource(lastViewed);
+        else if (media.value.includes(lastViewed)) viewer.openPreview(lastViewed);
+      } else viewer.close();
+      return;
+    }
+    route.value = location;
   }
 
   onMounted(() => {
