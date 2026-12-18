@@ -1295,3 +1295,63 @@ h1 {
     padding: 0.5rem;
   }
 }
+.tile {
+  position: relative;
+  min-width: 0;
+  scroll-margin-block: 9rem;
+}
+.tile-action,
+.tile-check {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  top: 0.35rem;
+  left: 0.35rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+.tile-check {
+  top: auto;
+  bottom: 0.35rem;
+  pointer-events: none;
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+}
+.chosen .media-card {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -3px;
+}
+.chosen .media-card:focus-visible {
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .tile:not(:hover, :focus-within, .selecting) .tile-action {
+    opacity: 0;
+  }
+}
+.action-bar {
+  position: sticky;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  margin: 1rem auto 0;
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 1rem;
+  box-shadow: var(--panel-shadow);
+  z-index: 5;
+  font-size: 0.85rem;
+}
+.selection-notice {
+  font-size: 0.85rem;
+  text-align: center;
+}

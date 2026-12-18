@@ -22,11 +22,12 @@ import {
   type LibraryPage,
   type LibraryView,
   type MediaFilters,
-  type MediaItem,
+  type GalleryItem as MediaItem,
 } from "../shared/library";
 import GenerationFilters from "./components/GenerationFilters.vue";
 import MediaCard from "./components/MediaCard.vue";
 import MediaPreview from "./components/MediaPreview.vue";
+import { useSelection } from "./selection";
 import ThemeToggle from "./components/ThemeToggle.vue";
 
 const views = [
@@ -49,6 +50,8 @@ const route = ref(readLocation());
 const folders = ref<Folder[]>([]);
 const rootFolders = ref<Folder[]>([]);
 const media = ref<MediaItem[]>([]);
+const libraryId = ref("");
+const { selected, notice, toggle, clear, selectLoaded, reconcile } = useSelection(media);
 const total = ref(0);
 const indexStatus = ref<GenerationIndexStatus | null>(null);
 const filtered = computed(() => hasMediaFilters(route.value.filters));
@@ -197,6 +200,13 @@ async function loadFolder(refresh = false) {
   try {
     const result = await fetchPage(folder, view, task.signal, filters, undefined, refresh);
     if (task.signal.aborted) return;
+    if (libraryId.value !== result.libraryId) {
+      clear(false);
+      libraryId.value = result.libraryId;
+      rootFolders.value = [];
+    }
+    await reconcile(result.libraryId, task.signal);
+    if (task.signal.aborted) return;
     folders.value = result.folders;
     media.value = result.items;
     total.value = result.total;
@@ -229,6 +239,7 @@ async function loadMore() {
   try {
     const result = await fetchPage(folder, view, task.signal, filters, next.value);
     if (task.signal.aborted) return;
+    if (result.libraryId !== libraryId.value) return void loadFolder();
     const loaded = new Set(media.value.map((item) => item.path));
     media.value.push(...result.items.filter((item) => !loaded.has(item.path)));
     next.value = result.next;
@@ -277,6 +288,7 @@ onUnmounted(() => {
 });
 
 watch(route, () => {
+  clear(false);
   window.scrollTo({ top: 0 });
   void loadFolder();
 });
@@ -474,6 +486,9 @@ watch(
               v-for="item in media"
               :key="item.path"
               :item="item"
+              :selected="selected.has(item.path)"
+              :selecting="selected.size > 0"
+              @toggle="toggle(item, $event)"
               @open="openPreview(item)"
             />
           </div>
@@ -487,6 +502,9 @@ watch(
             v-for="item in media"
             :key="item.path"
             :item="item"
+            :selected="selected.has(item.path)"
+            :selecting="selected.size > 0"
+            @toggle="toggle(item, $event)"
             bare
             @open="openPreview(item)"
           />
@@ -520,6 +538,9 @@ watch(
               v-for="item in group.items"
               :key="item.path"
               :item="item"
+              :selected="selected.has(item.path)"
+              :selecting="selected.size > 0"
+              @toggle="toggle(item, $event)"
               @open="openPreview(item)"
             />
           </div>
@@ -536,6 +557,12 @@ watch(
           </button>
         </div>
       </template>
+      <p role="status" :class="notice ? 'selection-notice' : 'sr-only'">{{ notice }}</p>
+      <div v-if="selected.size" class="action-bar" role="group" aria-label="Selection">
+        <span aria-live="polite">{{ selected.size }} selected</span>
+        <button class="btn btn-sm" @click="selectLoaded">Select loaded</button>
+        <button class="btn btn-sm" @click="clear()">Clear selection</button>
+      </div>
     </main>
   </div>
   <dialog ref="folderInfo" class="folder-info" aria-labelledby="folder-info-title">

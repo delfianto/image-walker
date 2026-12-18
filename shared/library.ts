@@ -20,11 +20,16 @@ export interface Folder {
   cover: MediaItem | null;
 }
 
+export interface GalleryItem extends MediaItem {
+  revision: string;
+}
+
 export interface LibraryPage {
+  libraryId: string;
   folder: string;
   location: string;
   folders: Folder[];
-  items: MediaItem[];
+  items: GalleryItem[];
   next: string | null;
   total: number;
   generationIndex: GenerationIndexStatus;

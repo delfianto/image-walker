@@ -54,6 +54,8 @@ const server = Bun.serve({
     const path = searchParams.get("path") ?? "";
     try {
       switch (pathname) {
+        case "/api/revisions":
+          return Response.json(await library.revisions(searchParams.getAll("path")));
         case "/api/library":
           return Response.json(
             await library.browse(

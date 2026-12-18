@@ -7,6 +7,7 @@ import {
   hasMediaFilters,
   type FacetKind,
   type LibraryPage,
+  type GalleryItem,
   type LibraryView,
   type MediaFilters,
   type MediaItem,
@@ -69,6 +70,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 5000;
+    CREATE TABLE IF NOT EXISTS libraries (root TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL);
     CREATE TABLE IF NOT EXISTS library_root (root TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS folders (
       path TEXT PRIMARY KEY, name TEXT NOT NULL, parent TEXT, seen INTEGER NOT NULL
@@ -114,6 +116,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
   `);
   const writeSnapshot = db.transaction(
     (root: string, directories: Directory[], items: IndexedMedia[], seen: number) => {
+      db.query("INSERT OR IGNORE INTO libraries VALUES (?, ?)").run(root, randomUUID());
       if (rootRecord.get()?.root !== root) {
         db.exec(
           "DELETE FROM media; DELETE FROM folders; DELETE FROM folder_previews; DELETE FROM library_root",
@@ -239,6 +242,31 @@ export async function openLibrary(source: string | undefined, storage: string) {
     return activeScan;
   }
 
+  function libraryId() {
+    return db
+      .query<{ id: string }, []>("SELECT id FROM libraries JOIN library_root USING(root)")
+      .get()!.id;
+  }
+
+  function revision(version: string) {
+    return createHash("sha256").update(version).digest("base64url");
+  }
+
+  async function revisions(paths: string[]) {
+    if (paths.length > 100) throw new LibraryError("Too many items.", 413);
+    await ensureCurrent();
+    const lookup = db.query<{ file_version: string }, [string]>(
+      "SELECT file_version FROM media WHERE path=?",
+    );
+    return {
+      libraryId: libraryId(),
+      revisions: paths.map((path) => {
+        const row = lookup.get(path);
+        return row ? revision(row.file_version) : null;
+      }),
+    };
+  }
+
   const findMedia = db.query<MediaItem, [string]>(
     "SELECT path, name, folder, kind, modified, bytes FROM media WHERE path = ?",
   );
@@ -275,8 +303,8 @@ export async function openLibrary(source: string | undefined, storage: string) {
       : `($afterPath IS NULL OR folder > $afterFolder OR (folder = $afterFolder AND ${after}))`;
     const order = wall ? "modified DESC, path" : "folder, modified DESC, path";
     const items = db
-      .query<MediaItem, Record<string, string | number | null>>(`
-      SELECT path, name, folder, kind, modified, bytes FROM media WHERE ${predicate.sql}
+      .query<GalleryItem, Record<string, string | number | null>>(`
+      SELECT path, name, folder, kind, modified, bytes, file_version AS revision FROM media WHERE ${predicate.sql}
       AND ${untilCursor}
       ORDER BY ${order} LIMIT $limit
     `)
@@ -289,6 +317,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
       });
     const hasNext = items.length > pageSize;
     if (hasNext) items.pop();
+    for (const item of items) item.revision = revision(item.revision);
     prefetchVisibleItems(items);
     const last = items.at(-1);
     const next =
@@ -303,6 +332,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
         : null;
     return {
       folder,
+      libraryId: libraryId(),
       location: resolve(source ?? "", folder),
       folders:
         view !== "folders" || cursor || filtered
@@ -434,5 +464,5 @@ export async function openLibrary(source: string | undefined, storage: string) {
     return job;
   }
 
-  return { browse, facets, indexStatus, original, thumbnail };
+  return { revisions, browse, facets, indexStatus, original, thumbnail };
 }

@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { FileImage, Play } from "@lucide/vue";
+import { FileImage, Play, Check, Eye, Circle } from "@lucide/vue";
 import { ref, watch } from "vue";
 import { mediaUrl, type MediaItem } from "../../shared/library";
 
-const props = defineProps<{ item: MediaItem; bare?: boolean }>();
-defineEmits<{ open: [] }>();
+const props = defineProps<{
+  item: MediaItem;
+  bare?: boolean;
+  selected: boolean;
+  selecting: boolean;
+}>();
+const emit = defineEmits<{ open: []; toggle: [event: MouseEvent] }>();
 const failed = ref(false);
 watch(
   () => mediaUrl("thumbnail", props.item),
@@ -15,25 +20,41 @@ watch(
 </script>
 
 <template>
-  <button class="media-card" type="button" :aria-label="`Open ${item.name}`" @click="$emit('open')">
-    <span class="media-cover">
-      <img
-        v-if="!failed"
-        :src="mediaUrl('thumbnail', item)"
-        alt=""
-        loading="lazy"
-        decoding="async"
-        @error="failed = true"
-      />
-      <FileImage v-else-if="item.kind === 'image'" aria-hidden="true" :size="28" />
-      <span
-        v-if="item.kind === 'video'"
-        class="video-tile-mark"
-        :class="{ 'is-placeholder': failed }"
-      >
-        <Play aria-hidden="true" :size="failed ? 26 : 15" />
+  <div class="tile" :class="{ chosen: selected, selecting }">
+    <button
+      class="media-card"
+      type="button"
+      :aria-label="`${selecting ? 'Select' : 'Open'} ${item.name}`"
+      :aria-pressed="selecting ? selected : undefined"
+      @click="selecting ? emit('toggle', $event) : emit('open')"
+    >
+      <span class="media-cover">
+        <img
+          v-if="!failed"
+          :src="mediaUrl('thumbnail', item)"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          @error="failed = true"
+        />
+        <FileImage v-else-if="item.kind === 'image'" aria-hidden="true" :size="28" />
+        <span
+          v-if="item.kind === 'video'"
+          class="video-tile-mark"
+          :class="{ 'is-placeholder': failed }"
+        >
+          <Play aria-hidden="true" :size="failed ? 26 : 15" />
+        </span>
       </span>
-    </span>
-    <span v-if="!bare" class="media-name" :title="item.name">{{ item.name }}</span>
-  </button>
+      <span v-if="!bare" class="media-name" :title="item.name">{{ item.name }}</span>
+    </button>
+    <button
+      class="tile-action"
+      :aria-label="`${selecting ? 'Preview' : 'Select'} ${item.name}`"
+      @click="selecting ? emit('open') : emit('toggle', $event)"
+    >
+      <Eye v-if="selecting" :size="17" /><Circle v-else :size="16" />
+    </button>
+    <span v-if="selected" class="tile-check"><Check :size="16" /></span>
+  </div>
 </template>

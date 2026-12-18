@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight, Download, PanelRight, Play, X } from "@lucide/vue";
 import { onMounted, ref, watch } from "vue";
-import { mediaUrl, type MediaItem } from "../../shared/library";
+import { mediaUrl, type GalleryItem as MediaItem } from "../../shared/library";
 
 import MediaDetailsPanel from "./MediaDetailsPanel.vue";
 

@@ -2,7 +2,7 @@
 
 **Goal** — Help people find a generation, compare alternatives, keep the best results and reuse the settings that produced them. Opening the app should still take someone directly to their folders.
 
-**Status** — Proposed roadmap. No implementation milestones have been verified. The first release targets selection, favorites, viewer controls and two-image comparison. Gallery customization and richer comparison follow in the same priority tier.
+**Status** — Implementation underway. See the tracker for verified milestones. The first release targets selection, favorites, viewer controls and two-image comparison. Gallery customization and richer comparison follow in the same priority tier.
 
 The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?modelVersionId=3521330) inspired the comparison, organization and prompt reuse ideas. The [Image Walker UI tour](ui-tour.md) documents the starting point. Routes, schemas, limits and shortcuts below are proposed designs. Record changes to those decisions here as work proceeds.
 
@@ -10,28 +10,28 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 0/18 complete** · **First release — 0/5** · **Remaining P0 — 0/2** · **P1 — 0/5** · **P2 — 0/6**
+**Overall — 1/18 complete** · **First release — 1/5** · **Remaining P0 — 0/2** · **P1 — 0/5** · **P2 — 0/6**
 
-| Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence |
-| ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | -------- |
-| [ ]  | A1  | [Multi-select and action bar](#a1-multi-select-and-action-bar)                     | P0       | —                            | M      | Planned | —        |
-| [ ]  | A2  | [Favorites and durable storage](#a2-favorites-and-durable-storage)                 | P0       | A1 for bulk actions          | M      | Planned | —        |
-| [ ]  | A3  | [Image viewer controls](#a3-image-viewer-controls)                                 | P0       | —                            | M      | Planned | —        |
-| [ ]  | A4  | [Compare two images](#a4-compare-two-images)                                       | P0       | A1, A3                       | M      | Planned | —        |
-| [ ]  | A5  | [First release verification](#a5-first-release-verification)                       | P0       | A1–A4                        | S      | Planned | —        |
-| [ ]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Planned | —        |
-| [ ]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Planned | —        |
-| [ ]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Planned | —        |
-| [ ]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Planned | —        |
-| [ ]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Planned | —        |
-| [ ]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Planned | —        |
-| [ ]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Planned | —        |
-| [ ]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Planned | —        |
-| [ ]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Planned | —        |
-| [ ]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Planned | —        |
-| [ ]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Planned | —        |
-| [ ]  | D5  | [ComfyUI handoff](#d5-comfyui-handoff)                                             | P2       | C4                           | L      | Planned | —        |
-| [ ]  | D6  | [Multiple library roots](#d6-multiple-library-roots)                               | P2       | A2, C2                       | L      | Planned | —        |
+| Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                               |
+| ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------- |
+| [x]  | A1  | [Multi-select and action bar](#a1-multi-select-and-action-bar)                     | P0       | —                            | M      | Done    | Chromium 1280/320, Feed range across pages, keyboard preview, 17 tests |
+| [ ]  | A2  | [Favorites and durable storage](#a2-favorites-and-durable-storage)                 | P0       | A1 for bulk actions          | M      | Planned | —                                                                      |
+| [ ]  | A3  | [Image viewer controls](#a3-image-viewer-controls)                                 | P0       | —                            | M      | Planned | —                                                                      |
+| [ ]  | A4  | [Compare two images](#a4-compare-two-images)                                       | P0       | A1, A3                       | M      | Planned | —                                                                      |
+| [ ]  | A5  | [First release verification](#a5-first-release-verification)                       | P0       | A1–A4                        | S      | Planned | —                                                                      |
+| [ ]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Planned | —                                                                      |
+| [ ]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Planned | —                                                                      |
+| [ ]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Planned | —                                                                      |
+| [ ]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Planned | —                                                                      |
+| [ ]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Planned | —                                                                      |
+| [ ]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Planned | —                                                                      |
+| [ ]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Planned | —                                                                      |
+| [ ]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Planned | —                                                                      |
+| [ ]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Planned | —                                                                      |
+| [ ]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Planned | —                                                                      |
+| [ ]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Planned | —                                                                      |
+| [ ]  | D5  | [ComfyUI handoff](#d5-comfyui-handoff)                                             | P2       | C4                           | L      | Planned | —                                                                      |
+| [ ]  | D6  | [Multiple library roots](#d6-multiple-library-roots)                               | P2       | A2, C2                       | L      | Planned | —                                                                      |
 
 ### How to maintain the tracker
 
@@ -62,13 +62,13 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 
 **Design** — Keep normal tile activation opening the preview. Make selection an explicit action. Support images and videos in a mixed selection.
 
-- [ ] Add a selection composable owned by `src/App.vue`. Store lightweight item references keyed by library and relative path. Preserve insertion order and record the file version used for each selection.
-- [ ] Add a **Select** control on `MediaCard.vue` alongside its preview trigger. Avoid nested interactive elements. In selection mode, tapping a tile toggles its selection. Provide a distinct **Preview** action.
-- [ ] Support Shift-click ranges across loaded items in the current order, including across Feed groups. Reset the range anchor when the result set changes. Do not silently fetch unloaded pages.
-- [ ] Show a sticky bar with a selected count, **Select loaded**, **Clear selection** and available actions. Add Favorite in A2 and Compare in A4. Explain disabled actions, including mixed video selections.
-- [ ] Keep selection during automatic pagination. Clear ordinary selection on folder, view or filter changes. Comparison pins survive those changes. Announce the change to assistive technology.
-- [ ] Reconcile after refresh. Remove missing or changed references, report how many were removed and keep valid selections. Close the bar when the count reaches zero.
-- [ ] Keep the bar above mobile safe areas and leave enough bottom spacing to reach the last row. Return focus to the initiating tile on dismissal when it remains available.
+- [x] Add a selection composable owned by `src/App.vue`. Store lightweight item references keyed by library and relative path. Preserve insertion order and record the file version used for each selection.
+- [x] Add a **Select** control on `MediaCard.vue` alongside its preview trigger. Avoid nested interactive elements. In selection mode, tapping a tile toggles its selection. Provide a distinct **Preview** action.
+- [x] Support Shift-click ranges across loaded items in the current order, including across Feed groups. Reset the range anchor when the result set changes. Do not silently fetch unloaded pages.
+- [x] Show a sticky bar with a selected count, **Select loaded**, **Clear selection** and available actions. Add Favorite in A2 and Compare in A4. Explain disabled actions, including mixed video selections.
+- [x] Keep selection during automatic pagination. Clear ordinary selection on folder, view or filter changes. Comparison pins survive those changes. Announce the change to assistive technology.
+- [x] Reconcile after refresh. Remove missing or changed references, report how many were removed and keep valid selections. Close the bar when the count reaches zero.
+- [x] Keep the bar above mobile safe areas and leave enough bottom spacing to reach the last row. Return focus to the initiating tile on dismissal when it remains available.
 
 **Acceptance** — Select across two loaded pages, deselect one item, preview another and return. The count and highlight remain accurate. Select loaded never includes unseen pages. Escape closes the topmost dialog before clearing selection. A fresh visit starts with no selection.
 
