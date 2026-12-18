@@ -258,3 +258,11 @@ the API graph. Snapshots including a workflow are limited to 5 MiB.
 Use **Prompts** to search shared snapshots, filter by tag, copy settings, edit
 notes or delete entries. Open source is available while the indexed revision
 still matches. Saved text and explicitly copied workflows survive replacement.
+
+## 16. Review and keyboard controls
+
+Open **Recently viewed** to enable browser-local history, clear it or disable
+single-key shortcuts. History holds up to 50 file references per library.
+Focus a tile or open a preview and press F to favorite, C to pin, or a number
+from 1 through 5 to rate. I toggles preview details. Press / to focus search.
+These shortcuts leave text fields and video controls alone.

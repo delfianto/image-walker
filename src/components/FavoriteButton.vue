@@ -10,7 +10,7 @@ const { busy, save } = useFavorites();
     class="btn btn-ghost btn-square favorite"
     :disabled="busy"
     :aria-label="`Favorite ${item.name}`"
-    title="Favorites are shared across this library"
+    title="Favorite (F). Favorites are shared across this library"
     :aria-pressed="item.favorite"
     @click="save([item], !item.favorite)"
   >

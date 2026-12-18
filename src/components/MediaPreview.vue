@@ -38,7 +38,10 @@ const emit = defineEmits<{
   step: [delta: number];
   select: [item: MediaItem];
 }>();
-const { open } = useWorkspace();
+const {
+  open,
+  review: { remember, status },
+} = useWorkspace();
 const slides = useSlideshow(toRef(props, "item"), props.advance);
 const { playing, seconds, ready, message, pause } = slides;
 const dialog = ref<HTMLDialogElement | null>(null);
@@ -121,7 +124,13 @@ function onKeys(event: KeyboardEvent) {
     void toggleFull();
     return;
   }
-  if (event.target instanceof HTMLTextAreaElement) return;
+  if (
+    event.isComposing ||
+    event.target instanceof HTMLSelectElement ||
+    event.target instanceof HTMLInputElement ||
+    event.target instanceof HTMLTextAreaElement
+  )
+    return;
   if (event.target instanceof HTMLVideoElement || window.getSelection()?.toString()) return;
   const delta =
     event.key === "ArrowLeft" && props.previous
@@ -167,6 +176,7 @@ function onKeys(event: KeyboardEvent) {
           class="btn btn-ghost preview-detail-toggle"
           type="button"
           aria-label="Details"
+          title="Details (I)"
           :aria-expanded="showDetails"
           :aria-controls="showDetails ? 'media-details-panel' : undefined"
           @click="showDetails = !showDetails"
@@ -188,7 +198,7 @@ function onKeys(event: KeyboardEvent) {
           aria-label="Pin for comparison"
           :aria-pressed="pins.some((p) => p.path === item?.path)"
           :disabled="pins.length >= 4 && !pins.some((p) => p.path === item?.path)"
-          title="Pin for comparison"
+          title="Pin for comparison (C)"
           @click="emit('pin', item)"
         >
           <Pin :size="17" />
@@ -213,6 +223,7 @@ function onKeys(event: KeyboardEvent) {
         </button>
       </header>
       <div class="preview-organize">
+        <span role="status">{{ status }}</span>
         <button
           class="btn btn-ghost btn-xs"
           @click="
@@ -251,7 +262,10 @@ function onKeys(event: KeyboardEvent) {
                 This file can’t be previewed in your browser. You can download the original.
               </p>
               <ImageViewport
-                @ready="ready = true"
+                @ready="
+                  ready = true;
+                  remember(item);
+                "
                 @failed="slides.failed"
                 @move="pause"
                 v-else-if="item.kind === 'image'"
@@ -259,6 +273,7 @@ function onKeys(event: KeyboardEvent) {
                 :item="item"
               />
               <video
+                @loadeddata="remember(item)"
                 v-else
                 :key="item.path"
                 ref="video"

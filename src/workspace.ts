@@ -1,3 +1,4 @@
+import { useReview } from "./review";
 import { inject, provide, ref, type InjectionKey, type Ref } from "vue";
 import type { GalleryItem, MediaFilters, LibraryView } from "../shared/library";
 type Location = { folder: string; view: LibraryView; filters: MediaFilters };
@@ -52,7 +53,21 @@ export function provideWorkspace(
     panel.value = "";
     navigate(folder, view, filters);
   }
-  const context = { source, id, route, panel, targets, error, busy, open, api, run, show, refresh };
+  const context = {
+    review: useReview(id),
+    source,
+    id,
+    route,
+    panel,
+    targets,
+    error,
+    busy,
+    open,
+    api,
+    run,
+    show,
+    refresh,
+  };
   provide(key, context);
   return context;
 }

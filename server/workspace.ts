@@ -176,6 +176,17 @@ export function openWorkspace(
       )
     )
       return prompts(id, input);
+    if (input.action === "resolve") {
+      if (!Array.isArray(input.items) || input.items.length > 50) invalid();
+      return input.items.flatMap((item) => {
+        try {
+          const row = checked(item);
+          return resolve(row.path, row.version) ?? [];
+        } catch {
+          return [];
+        }
+      });
+    }
     if (input.action === "models") return models(db, input);
     return change.immediate(id, input);
   };

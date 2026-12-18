@@ -6,6 +6,7 @@ import {
   Folders,
   Images,
   Heart,
+  History,
   BookOpen,
   Boxes,
   Search,
@@ -35,6 +36,7 @@ import MediaCard from "./components/MediaCard.vue";
 import MediaPreview from "./components/MediaPreview.vue";
 import DisplayMenu from "./components/DisplayMenu.vue";
 import { useDisplay } from "./display";
+import { useKeys } from "./review";
 import { provideWorkspace } from "./workspace";
 import Workspace from "./components/Workspace.vue";
 import Comparison from "./components/Comparison.vue";
@@ -197,7 +199,7 @@ function followFolder(
   navigate(folder, view, filters);
 }
 
-const { open, panel, api } = provideWorkspace(
+const { open, panel, api, review } = provideWorkspace(
   libraryId,
   route,
   navigate,
@@ -246,6 +248,40 @@ const { save, busy, failure } = provideFavorites(
     }
   },
 );
+useKeys(review.shortcuts, (key, path) => {
+  const item = preview.value ?? media.value.find((i) => i.path === path);
+  if (!item) return;
+  const report = (value: string) => {
+    if (preview.value) review.status.value = value;
+    else notice.value = value;
+  };
+  if (key === "i" && preview.value)
+    document.querySelector<HTMLButtonElement>(".preview-detail-toggle")?.click();
+  if (key === "f" && !busy.value)
+    void save([item], !item.favorite).then(() =>
+      report(failure.value || (item.favorite ? "Favorited" : "Removed favorite")),
+    );
+  if (key === "c" && item.kind === "image") {
+    pin(item);
+    report(pins.value.length + " pinned");
+  }
+  if (/^[1-5]$/.test(key)) {
+    const stars = Number(key);
+    void api("rate", { items: [{ path: item.path, revision: item.revision }], stars })
+      .then(() => {
+        item.rating = stars;
+        report("Rated " + stars + " stars");
+        if (
+          route.value.filters.rating ||
+          route.value.filters.rules?.some((r) => r.field === "rating")
+        ) {
+          if (preview.value) refreshAfterPreview = true;
+          else void loadFolder();
+        }
+      })
+      .catch((e) => report(e.message));
+  }
+});
 function toggleFavorites() {
   updateFilters({ ...route.value.filters, favorite: !route.value.filters.favorite });
 }
@@ -554,6 +590,13 @@ watch(
         </button>
         <button aria-label="Prompts" title="Prompts" @click="open('Prompts')">
           <BookOpen :size="17" /><span class="view-label">Prompts</span>
+        </button>
+        <button
+          aria-label="Recently viewed"
+          title="Recently viewed"
+          @click="open('Recently viewed')"
+        >
+          <History :size="17" /><span class="view-label">Recently viewed</span>
         </button>
       </div>
 

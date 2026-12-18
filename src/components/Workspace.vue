@@ -5,6 +5,7 @@ import { useWorkspace } from "../workspace";
 import AdvancedSearch from "./AdvancedSearch.vue";
 import ModelExplorer from "./ModelExplorer.vue";
 import PromptLibrary from "./PromptLibrary.vue";
+import ReviewHistory from "./ReviewHistory.vue";
 import Organizer from "./Organizer.vue";
 const { panel, error, busy } = useWorkspace();
 const dialog = ref<HTMLDialogElement>();
@@ -30,6 +31,7 @@ watch(
       <AdvancedSearch v-if="panel === 'Advanced search'" />
       <ModelExplorer v-if="panel === 'Models'" />
       <PromptLibrary v-if="panel === 'Prompts'" />
+      <ReviewHistory v-if="panel === 'Recently viewed'" />
       <Organizer v-if="panel === 'Organize'" />
     </fieldset>
   </dialog>

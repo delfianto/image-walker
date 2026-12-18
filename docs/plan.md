@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 11/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 4/5** · **P2 — 0/6**
+**Overall — 12/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 5/5** · **P2 — 0/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -25,7 +25,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Done    | search.test.ts and production saved search with 20-digit seed, 27 tests                                                                                                      |
 | [x]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Done    | Chromium model gallery counts and sampler statistics, two distinct Oak hashes                                                                                                |
 | [x]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Done    | Mobile prompt save and reopen, workflow byte equality after replacement, exact seed                                                                                          |
-| [ ]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Planned | —                                                                                                                                                                            |
+| [x]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Done    | Chromium keyboard review, history opt-in, clear and text-entry checks                                                                                                        |
 | [ ]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Planned | —                                                                                                                                                                            |
 | [ ]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Planned | —                                                                                                                                                                            |
 | [ ]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Planned | —                                                                                                                                                                            |
@@ -253,10 +253,10 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 
 ### C5 Review history and workflow shortcuts
 
-- [ ] Add optional **Recently viewed** for successfully opened previews. Scope it to the browser and library, deduplicate by item, cap at 50 references, resolve stale entries safely and include **Clear history**. Store no prompt text or thumbnails in history.
-- [ ] Add a keyboard help dialog and align visible tooltips with the bindings below. Use the focused tile or active preview as the target. Disable conflicting shortcuts in text fields, native controls, dialogs and during IME composition.
-- [ ] Support disabling single-character shortcuts. Preserve browser modifier shortcuts, native Space activation, video playback controls and existing preview arrows. Avoid firing repeated writes on key repeat.
-- [ ] Ensure every keyboard action has a visible touch equivalent and announces success or failure where appropriate.
+- [x] Add optional **Recently viewed** for successfully opened previews. Scope it to the browser and library, deduplicate by item, cap at 50 references, resolve stale entries safely and include **Clear history**. Store no prompt text or thumbnails in history.
+- [x] Add a keyboard help dialog and align visible tooltips with the bindings below. Use the focused tile or active preview as the target. Disable conflicting shortcuts in text fields, native controls, dialogs and during IME composition.
+- [x] Support disabling single-character shortcuts. Preserve browser modifier shortcuts, native Space activation, video playback controls and existing preview arrows. Avoid firing repeated writes on key repeat.
+- [x] Ensure every keyboard action has a visible touch equivalent and announces success or failure where appropriate.
 
 | Proposed key | Action                           | Scope                                                      |
 | ------------ | -------------------------------- | ---------------------------------------------------------- |

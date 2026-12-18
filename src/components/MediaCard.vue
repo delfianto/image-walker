@@ -23,7 +23,7 @@ watch(
 </script>
 
 <template>
-  <div class="tile" :class="{ chosen: selected, selecting }">
+  <div :data-path="item.path" class="tile" :class="{ chosen: selected, selecting }">
     <button
       class="media-card"
       type="button"
