@@ -59,6 +59,20 @@ test("backfills generation facets and full-text search, then invalidates changed
       throw new Error("Metadata indexing did not finish");
     }
     expect(await indexed()).toMatchObject({ total: 4, indexed: 4, withMetadata: 3, failed: 0 });
+    const page = await library.browse("work", "wall", null, false, empty);
+    await library.setFavorites({
+      libraryId: page.libraryId,
+      items: page.items.filter((item) => item.path === "work/a.png"),
+      favorite: true,
+    });
+    const favorites = {
+      favorite: true,
+      prompt: "valley",
+      facets: { model: ["Pine"] },
+      kind: "image" as const,
+    };
+    expect((await library.browse("", "wall", null, false, favorites)).total).toBe(1);
+    expect(await library.facets("", "model", "", favorites)).toEqual([{ name: "Pine", count: 1 }]);
     const both: MediaFilters = {
       prompt: "vall",
       facets: { model: ["Pine", "Birch"], lora: ["Grain"] },

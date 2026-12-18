@@ -20,7 +20,13 @@ export interface Folder {
   cover: MediaItem | null;
 }
 
+export interface FavoriteChange {
+  libraryId: string;
+  items: Pick<GalleryItem, "path" | "revision">[];
+  favorite: boolean;
+}
 export interface GalleryItem extends MediaItem {
+  favorite: boolean;
   revision: string;
 }
 
@@ -90,6 +96,7 @@ export const facetKinds = ["model", "lora", "sampler", "workflow", "source"] as 
 export type FacetKind = (typeof facetKinds)[number];
 
 export type MediaFilters = {
+  favorite?: boolean;
   kind?: MediaItem["kind"];
   prompt: string;
   facets: Partial<Record<FacetKind, string[]>>;
@@ -117,6 +124,7 @@ export function readMediaFilters(query: URLSearchParams): MediaFilters {
   }
   const type = query.get("type");
   return {
+    ...(query.has("favorite", "1") ? { favorite: true } : {}),
     ...(type === "image" || type === "video" ? { kind: type } : {}),
     prompt: (query.get("q") ?? "").trim().slice(0, 240),
     facets,
@@ -125,6 +133,7 @@ export function readMediaFilters(query: URLSearchParams): MediaFilters {
 
 export function writeMediaFilters(query: URLSearchParams, filters: MediaFilters) {
   if (filters.kind) query.set("type", filters.kind);
+  if (filters.favorite) query.set("favorite", "1");
   if (filters.prompt) query.set("q", filters.prompt);
   for (const kind of facetKinds) {
     for (const value of filters.facets[kind] ?? []) query.append(kind, value);
@@ -133,6 +142,9 @@ export function writeMediaFilters(query: URLSearchParams, filters: MediaFilters)
 
 export function hasMediaFilters(filters: MediaFilters) {
   return Boolean(
-    filters.kind || filters.prompt || facetKinds.some((kind) => filters.facets[kind]?.length),
+    filters.favorite ||
+    filters.kind ||
+    filters.prompt ||
+    facetKinds.some((kind) => filters.facets[kind]?.length),
   );
 }

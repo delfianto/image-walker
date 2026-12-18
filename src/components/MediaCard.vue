@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { FileImage, Play, Check, Eye, Circle } from "@lucide/vue";
 import { ref, watch } from "vue";
-import { mediaUrl, type MediaItem } from "../../shared/library";
+import { mediaUrl, type GalleryItem as MediaItem } from "../../shared/library";
 
+import FavoriteButton from "./FavoriteButton.vue";
 const props = defineProps<{
   item: MediaItem;
   bare?: boolean;
@@ -55,6 +56,7 @@ watch(
     >
       <Eye v-if="selecting" :size="17" /><Circle v-else :size="16" />
     </button>
+    <FavoriteButton :item="item" />
     <span v-if="selected" class="tile-check"><Check :size="16" /></span>
   </div>
 </template>

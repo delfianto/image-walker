@@ -1,3 +1,4 @@
+import { readFavoriteChange } from "./favorites";
 import { isFolderRoute } from "../shared/gallery-route";
 import { facetKinds, readLibraryView, readMediaFilters } from "../shared/library";
 import { resolve } from "node:path";
@@ -47,12 +48,17 @@ const server = Bun.serve({
   hostname: process.env.HOST ?? "127.0.0.1",
   port: Number(process.env.PORT ?? 4180),
   async fetch(request) {
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
-    }
     const { pathname, searchParams } = new URL(request.url);
-    const path = searchParams.get("path") ?? "";
     try {
+      if (pathname === "/api/favorites") {
+        if (request.method !== "PUT")
+          return new Response(null, { status: 405, headers: { Allow: "PUT" } });
+        return Response.json(await library.setFavorites(await readFavoriteChange(request)));
+      }
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+      }
+      const path = searchParams.get("path") ?? "";
       switch (pathname) {
         case "/api/revisions":
           return Response.json(await library.revisions(searchParams.getAll("path")));

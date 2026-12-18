@@ -1355,3 +1355,30 @@ h1 {
   font-size: 0.85rem;
   text-align: center;
 }
+.tile .favorite {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  background: var(--surface);
+  border-radius: 50%;
+  height: 2rem;
+  width: 2rem;
+  min-height: 0;
+}
+.favorite[aria-pressed="true"] {
+  color: var(--color-primary);
+}
+@media (hover: hover) {
+  .tile:not(:hover, :focus-within) .favorite[aria-pressed="false"] {
+    opacity: 0;
+  }
+}
+.favorite-error {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 6;
+  padding: 0.6rem;
+  background: var(--surface);
+  color: var(--color-error);
+  font-size: 0.85rem;
+}

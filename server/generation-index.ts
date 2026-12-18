@@ -42,6 +42,12 @@ function facetValues(generation: GenerationDetails) {
   return rows;
 }
 
+export const favoriteMatch = `EXISTS (
+ SELECT 1 FROM favorites f
+ WHERE f.library_id=(SELECT id FROM libraries JOIN library_root USING(root))
+ AND f.path=media.path AND f.version=media.file_version
+)`;
+
 export function mediaPredicate(
   folder: string,
   descendants: boolean,
@@ -61,6 +67,7 @@ export function mediaPredicate(
     values.end = folder + "0";
   }
 
+  if (filters.favorite) conditions.push(favoriteMatch);
   if (filters.kind) {
     conditions.push("media.kind = $mediaKind");
     values.mediaKind = filters.kind;

@@ -8,11 +8,12 @@ import {
   type FacetKind,
   type LibraryPage,
   type GalleryItem,
+  type FavoriteChange,
   type LibraryView,
   type MediaFilters,
   type MediaItem,
 } from "../shared/library";
-import { mediaPredicate, openGenerationIndex } from "./generation-index";
+import { favoriteMatch, mediaPredicate, openGenerationIndex } from "./generation-index";
 import { mediaInspection, mediaVersion } from "./metadata";
 import { videoCapabilities, videoPoster } from "./video";
 
@@ -97,6 +98,14 @@ export async function openLibrary(source: string | undefined, storage: string) {
   ) {
     db.exec("ALTER TABLE media ADD COLUMN file_version TEXT NOT NULL DEFAULT ''");
   }
+  db.transaction(() => {
+    db.exec(`CREATE TABLE IF NOT EXISTS favorites (
+      library_id TEXT NOT NULL REFERENCES libraries(id), path TEXT NOT NULL, version TEXT NOT NULL,
+      updated INTEGER NOT NULL, PRIMARY KEY(library_id,path,version)
+    ) WITHOUT ROWID`);
+    if (!db.query<{ user_version: number }, []>("PRAGMA user_version").get()!.user_version)
+      db.exec("PRAGMA user_version=1");
+  }).immediate();
   const generationIndex = openGenerationIndex(db);
 
   const rootRecord = db.query<{ root: string }, []>("SELECT root FROM library_root");
@@ -267,6 +276,36 @@ export async function openLibrary(source: string | undefined, storage: string) {
     };
   }
 
+  const updateFavorites = db.transaction(({ libraryId: id, items, favorite }: FavoriteChange) => {
+    if (id !== libraryId()) throw new LibraryError("Library changed. Refresh and try again.", 409);
+    const lookup = db.query<{ file_version: string }, [string]>(
+      "SELECT file_version FROM media WHERE path=?",
+    );
+    for (const { path, revision: expected } of items) {
+      const row = lookup.get(path);
+      if (!row || revision(row.file_version) !== expected)
+        throw new LibraryError("Files changed. Refresh and select them again.", 409);
+      if (favorite)
+        db.query("INSERT OR IGNORE INTO favorites VALUES(?,?,?,?)").run(
+          id,
+          path,
+          row.file_version,
+          Date.now(),
+        );
+      else
+        db.query("DELETE FROM favorites WHERE library_id=? AND path=? AND version=?").run(
+          id,
+          path,
+          row.file_version,
+        );
+    }
+    return { favorite, paths: items.map((item) => item.path) };
+  });
+  async function setFavorites(change: FavoriteChange) {
+    await ensureCurrent();
+    return updateFavorites.immediate(change);
+  }
+
   const findMedia = db.query<MediaItem, [string]>(
     "SELECT path, name, folder, kind, modified, bytes FROM media WHERE path = ?",
   );
@@ -304,7 +343,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
     const order = wall ? "modified DESC, path" : "folder, modified DESC, path";
     const items = db
       .query<GalleryItem, Record<string, string | number | null>>(`
-      SELECT path, name, folder, kind, modified, bytes, file_version AS revision FROM media WHERE ${predicate.sql}
+      SELECT path, name, folder, kind, modified, bytes, file_version AS revision, ${favoriteMatch} AS favorite FROM media WHERE ${predicate.sql}
       AND ${untilCursor}
       ORDER BY ${order} LIMIT $limit
     `)
@@ -317,7 +356,10 @@ export async function openLibrary(source: string | undefined, storage: string) {
       });
     const hasNext = items.length > pageSize;
     if (hasNext) items.pop();
-    for (const item of items) item.revision = revision(item.revision);
+    for (const item of items) {
+      item.revision = revision(item.revision);
+      item.favorite = Boolean(item.favorite);
+    }
     prefetchVisibleItems(items);
     const last = items.at(-1);
     const next =
@@ -464,5 +506,5 @@ export async function openLibrary(source: string | undefined, storage: string) {
     return job;
   }
 
-  return { revisions, browse, facets, indexStatus, original, thumbnail };
+  return { setFavorites, revisions, browse, facets, indexStatus, original, thumbnail };
 }

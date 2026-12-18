@@ -71,3 +71,16 @@ Point `/media` at a folder of images and videos and keep `/data` writable by
 uid 1000. Without `--build-arg`, the app builds from the published
 `ghcr.io/delfianto/image-walker-base:latest` image. CI builds and publishes
 both images when a `v*` release tag is pushed, after the checks pass.
+
+## Favorites and backups
+
+Favorites are shared by everyone using the same library. They are stored in
+`IMAGE_WALKER_DATA/library.sqlite`. Stop Image Walker before upgrading and copy
+the entire data directory to a separate backup. To restore, stop the server,
+keep a copy of the current directory, restore the backup at the configured
+data path and restart with the matching application version and media root.
+Only the `thumbnails` subdirectory is disposable. Back up original media separately.
+
+Favorites refer to a specific path and file revision under the configured
+root. Moving, replacing or changing a file can hide its old favorite. Old
+records are retained, and new files never inherit favorites by name alone.

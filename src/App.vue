@@ -5,6 +5,7 @@ import {
   FolderClosed,
   Folders,
   Images,
+  Heart,
   LayoutGrid,
   Info,
   Layers2,
@@ -28,6 +29,8 @@ import GenerationFilters from "./components/GenerationFilters.vue";
 import MediaCard from "./components/MediaCard.vue";
 import MediaPreview from "./components/MediaPreview.vue";
 import { useSelection } from "./selection";
+import { provideFavorites } from "./favorites";
+import FavoriteError from "./components/FavoriteError.vue";
 import ThemeToggle from "./components/ThemeToggle.vue";
 
 const views = [
@@ -130,6 +133,31 @@ function followFolder(
   navigate(folder, view, filters);
 }
 
+const { save, busy, failure } = provideFavorites(
+  () => libraryId.value,
+  (batch, state, bulk) => {
+    const revisions = new Map(batch.map((item) => [item.path, item.revision]));
+    const matches = (item: MediaItem) => revisions.get(item.path) === item.revision;
+    for (const item of [...batch, ...media.value, ...selected.values()])
+      if (matches(item)) item.favorite = state;
+    if (bulk) for (const item of selected.values()) if (matches(item)) selected.delete(item.path);
+    if (!state && route.value.filters.favorite) {
+      const current = preview.value;
+      const before = media.value.length;
+      media.value = media.value.filter((item) => !matches(item));
+      total.value -= before - media.value.length;
+      if (current)
+        previewIndex.value = matches(current)
+          ? Math.min(previewIndex.value, media.value.length - 1)
+          : media.value.indexOf(current);
+      if (next.value) void loadMore();
+    }
+  },
+);
+function toggleFavorites() {
+  updateFilters({ ...route.value.filters, favorite: !route.value.filters.favorite });
+}
+
 function updateFilters(filters: MediaFilters) {
   navigate(route.value.folder, route.value.view, filters);
 }
@@ -202,6 +230,7 @@ async function loadFolder(refresh = false) {
     if (task.signal.aborted) return;
     if (libraryId.value !== result.libraryId) {
       clear(false);
+      failure.value = "";
       libraryId.value = result.libraryId;
       rootFolders.value = [];
     }
@@ -333,6 +362,14 @@ watch(
           <component :is="view.icon" :size="17" aria-hidden="true" />
           <span class="view-label">{{ view.label }}</span>
         </button>
+        <button
+          aria-label="Favorites"
+          title="Favorites"
+          :aria-pressed="!!route.filters.favorite"
+          @click="toggleFavorites"
+        >
+          <Heart :size="17" /><span class="view-label">Favorites</span>
+        </button>
       </div>
 
       <nav v-if="rootFolders.length" class="folder-nav" aria-label="Library folders">
@@ -409,6 +446,10 @@ watch(
         </div>
       </div>
 
+      <FavoriteError v-if="!preview" />
+      <p v-if="route.filters.favorite" class="item-count">
+        Favorites are shared across this library.
+      </p>
       <GenerationFilters
         :folder="route.folder"
         :filters="route.filters"
@@ -430,6 +471,12 @@ watch(
       </div>
       <div v-else-if="filtered && !total" class="notice">
         <h2>No matching media</h2>
+        <template v-if="route.filters.favorite">
+          <button class="btn btn-sm" @click="toggleFavorites">Clear favorites filter</button>
+          <button v-if="route.folder" class="btn btn-sm" @click="navigate('')">
+            Search entire library
+          </button>
+        </template>
         <p v-if="indexStatus?.running">More results may appear as metadata indexing finishes.</p>
         <button class="btn btn-sm" type="button" @click="clearFilters">Clear filters</button>
       </div>
@@ -559,6 +606,20 @@ watch(
       </template>
       <p role="status" :class="notice ? 'selection-notice' : 'sr-only'">{{ notice }}</p>
       <div v-if="selected.size" class="action-bar" role="group" aria-label="Selection">
+        <button
+          class="btn btn-sm"
+          :disabled="busy"
+          @click="save([...selected.values()], true, true)"
+        >
+          Add to favorites
+        </button>
+        <button
+          class="btn btn-sm"
+          :disabled="busy"
+          @click="save([...selected.values()], false, true)"
+        >
+          Remove from favorites
+        </button>
         <span aria-live="polite">{{ selected.size }} selected</span>
         <button class="btn btn-sm" @click="selectLoaded">Select loaded</button>
         <button class="btn btn-sm" @click="clear()">Clear selection</button>

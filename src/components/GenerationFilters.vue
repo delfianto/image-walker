@@ -216,10 +216,17 @@ function apply() {
       </span>
     </div>
     <div
-      v-if="filters.prompt || selected.length"
+      v-if="filters.favorite || filters.prompt || selected.length"
       class="applied-filters"
       aria-label="Applied filters"
     >
+      <button
+        v-if="filters.favorite"
+        class="filter-chip"
+        @click="emit('change', { ...filters, favorite: false })"
+      >
+        Favorites <X :size="13" />
+      </button>
       <button
         v-if="filters.prompt"
         class="filter-chip"

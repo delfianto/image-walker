@@ -3,6 +3,8 @@ import { ChevronLeft, ChevronRight, Download, PanelRight, Play, X } from "@lucid
 import { onMounted, ref, watch } from "vue";
 import { mediaUrl, type GalleryItem as MediaItem } from "../../shared/library";
 
+import FavoriteButton from "./FavoriteButton.vue";
+import FavoriteError from "./FavoriteError.vue";
 import MediaDetailsPanel from "./MediaDetailsPanel.vue";
 
 const props = defineProps<{
@@ -88,6 +90,7 @@ function onKeys(event: KeyboardEvent) {
         >
           <PanelRight :size="18" /> <span>Details</span>
         </button>
+        <FavoriteButton :item="item" />
         <a
           class="btn btn-ghost btn-square"
           :href="mediaUrl('original', item)"
@@ -107,6 +110,7 @@ function onKeys(event: KeyboardEvent) {
           <X :size="22" />
         </button>
       </header>
+      <FavoriteError />
       <div class="preview-body" :class="{ 'with-details': showDetails }">
         <div class="preview-viewer">
           <div class="preview-stage">
