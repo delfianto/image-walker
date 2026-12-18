@@ -31,6 +31,8 @@ export interface GalleryItem extends MediaItem {
   model?: string | null;
   favorite: boolean;
   revision: string;
+  rating?: number | null;
+  groups?: string[];
 }
 
 export interface LibraryPage {
@@ -98,7 +100,17 @@ export interface MediaDetails {
 export const facetKinds = ["model", "lora", "sampler", "workflow", "source"] as const;
 export type FacetKind = (typeof facetKinds)[number];
 
+export interface Group {
+  id: string;
+  kind: "tag" | "collection";
+  name: string;
+  count: number;
+  cover: MediaItem | null;
+}
 export type MediaFilters = {
+  tag?: string[];
+  collection?: string[];
+  rating?: string[];
   favorite?: boolean;
   kind?: MediaItem["kind"];
   prompt: string;
@@ -118,6 +130,8 @@ export interface GenerationIndexStatus {
   running: boolean;
 }
 
+export const groupFilters = ["tag", "collection", "rating"] as const;
+type MediaFiltersPartial = Pick<MediaFilters, (typeof groupFilters)[number]>;
 export function readMediaFilters(query: URLSearchParams): MediaFilters {
   const facets: MediaFilters["facets"] = {};
   for (const kind of facetKinds) {
@@ -125,8 +139,14 @@ export function readMediaFilters(query: URLSearchParams): MediaFilters {
     const selected = values.filter((value) => value && value.length <= 512).slice(0, 20);
     if (selected.length) facets[kind] = selected;
   }
+  const extra: MediaFiltersPartial = {};
+  for (const key of groupFilters) {
+    const list = [...new Set(query.getAll(key).filter((v) => v && v.length <= 128))].slice(0, 20);
+    if (list.length) extra[key] = list;
+  }
   const type = query.get("type");
   return {
+    ...extra,
     ...(query.has("favorite", "1") ? { favorite: true } : {}),
     ...(type === "image" || type === "video" ? { kind: type } : {}),
     prompt: (query.get("q") ?? "").trim().slice(0, 240),
@@ -135,6 +155,7 @@ export function readMediaFilters(query: URLSearchParams): MediaFilters {
 }
 
 export function writeMediaFilters(query: URLSearchParams, filters: MediaFilters) {
+  for (const key of groupFilters) for (const v of filters[key] ?? []) query.append(key, v);
   if (filters.kind) query.set("type", filters.kind);
   if (filters.favorite) query.set("favorite", "1");
   if (filters.prompt) query.set("q", filters.prompt);
@@ -145,6 +166,7 @@ export function writeMediaFilters(query: URLSearchParams, filters: MediaFilters)
 
 export function hasMediaFilters(filters: MediaFilters) {
   return Boolean(
+    groupFilters.some((k) => filters[k]?.length) ||
     filters.favorite ||
     filters.kind ||
     filters.prompt ||

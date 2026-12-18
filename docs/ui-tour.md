@@ -216,3 +216,13 @@ From an image preview, choose the interval beside **Play slideshow**. Playback
 starts from the current image, skips videos and continues across pages. The
 timer waits for each image to load. Zooming, changing items manually or hiding
 the tab pauses playback. Closing the preview stops playback.
+
+## 12. Organize
+
+Select tiles and choose **Organize selection** or use **Organize** in a preview.
+Choose a rating or create a tag or collection, then add the selection. The
+assigned count shows mixed selections. Names are trimmed, normalized to Unicode
+NFC, limited to 80 characters and compared in lowercase within each category.
+Use **Organize** without a selection to filter by rating or group. Counts and
+covers describe the entire library. Clicking a group searches the current
+folder and descendants. Choose **Entire library** to widen the search.

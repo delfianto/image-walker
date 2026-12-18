@@ -47,6 +47,8 @@ function facetValues(generation: GenerationDetails) {
   return rows;
 }
 
+export const activeLibrary = "(SELECT id FROM libraries JOIN library_root USING(root))";
+export const ratingValue = `(SELECT stars FROM ratings r WHERE r.library_id=${activeLibrary} AND r.path=media.path AND r.version=media.file_version)`;
 export const favoriteMatch = `EXISTS (
  SELECT 1 FROM favorites f
  WHERE f.library_id=(SELECT id FROM libraries JOIN library_root USING(root))
@@ -73,6 +75,19 @@ export function mediaPredicate(
   }
 
   if (filters.favorite) conditions.push(favoriteMatch);
+  for (const key of ["tag", "collection"] as const) {
+    if (!filters[key]?.length) continue;
+    conditions.push(`EXISTS(SELECT 1 FROM memberships m JOIN groups g ON g.id=m.group_id
+     WHERE g.library_id=${activeLibrary} AND g.kind='${key}' AND g.id IN(SELECT value FROM json_each($${key}))
+     AND m.path=media.path AND m.version=media.file_version)`);
+    values[key] = JSON.stringify(filters[key]);
+  }
+  if (filters.rating?.length) {
+    conditions.push(
+      `coalesce(${ratingValue},0) IN(SELECT CAST(value AS INTEGER) FROM json_each($rating))`,
+    );
+    values.rating = JSON.stringify(filters.rating);
+  }
   if (filters.kind) {
     conditions.push("media.kind = $mediaKind");
     values.mediaKind = filters.kind;

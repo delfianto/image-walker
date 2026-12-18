@@ -1544,3 +1544,98 @@ h1 {
   padding: 0.3rem;
   border-radius: 0.5rem;
 }
+.workspace {
+  width: min(48rem, 96vw);
+  max-width: 96vw;
+  max-height: 90dvh;
+  padding: 0 1.1rem 1.2rem;
+  margin: auto;
+  background: var(--surface);
+  color: var(--color-base-content);
+  border-radius: 1rem;
+  box-shadow: var(--panel-shadow);
+  font-size: 0.87rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.workspace::backdrop {
+  background: var(--scrim);
+}
+.workspace header,
+.tool-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.workspace header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  justify-content: space-between;
+  background: var(--surface);
+  padding-block: 0.9rem;
+}
+.workspace h2 {
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+.workspace h3 {
+  font-weight: 630;
+  margin-top: 1.15rem;
+}
+.workspace fieldset {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.workspace :is(input:not([type="checkbox"]), select, textarea) {
+  border: 1px solid var(--line-strong);
+  border-radius: 0.5rem;
+  padding: 0.48rem;
+  background: var(--color-base-100);
+  max-width: 100%;
+  min-width: 0;
+}
+.workspace input:not([type="checkbox"]) {
+  flex: 1;
+  min-width: min(10rem, 100%);
+}
+.workspace .btn {
+  height: auto;
+  white-space: normal;
+  max-width: 100%;
+  padding-block: 0.4rem;
+}
+.workspace [aria-pressed="true"] {
+  background: var(--accent-surface);
+  color: var(--color-primary);
+}
+.workspace [role="alert"] {
+  color: var(--color-error);
+  position: sticky;
+  top: 4rem;
+  background: var(--surface);
+  padding: 0.6rem;
+}
+.workspace p {
+  color: var(--ink-muted);
+}
+.record {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+.record img {
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: 0.45rem;
+}
+.sidebar {
+  overflow-y: auto;
+}
+.view-toggle button {
+  flex-shrink: 0;
+}

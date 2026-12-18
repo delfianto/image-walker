@@ -1,4 +1,4 @@
-import { readFavoriteChange } from "./favorites";
+import { readJson, readFavoriteChange } from "./favorites";
 import { isFolderRoute } from "../shared/gallery-route";
 import { facetKinds, readLibraryView, readMediaFilters } from "../shared/library";
 import { resolve } from "node:path";
@@ -50,6 +50,8 @@ const server = Bun.serve({
   async fetch(request) {
     const { pathname, searchParams } = new URL(request.url);
     try {
+      if (pathname === "/api/workspace" && request.method === "POST")
+        return Response.json(await library.workspace(await readJson(request)));
       if (pathname === "/api/favorites") {
         if (request.method !== "PUT")
           return new Response(null, { status: 405, headers: { Allow: "PUT" } });

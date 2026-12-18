@@ -13,6 +13,7 @@ import {
 const props = defineProps<{
   folder: string;
   filters: MediaFilters;
+  names: Record<string, string>;
   status: GenerationIndexStatus | null;
 }>();
 const emit = defineEmits<{ change: [filters: MediaFilters] }>();
@@ -217,10 +218,27 @@ function apply() {
       </span>
     </div>
     <div
-      v-if="filters.favorite || filters.prompt || selected.length"
+      v-if="
+        filters.favorite ||
+        filters.prompt ||
+        selected.length ||
+        filters.rating ||
+        filters.collection ||
+        filters.tag
+      "
       class="applied-filters"
       aria-label="Applied filters"
     >
+      <template v-for="key in ['rating', 'collection', 'tag'] as const" :key="key">
+        <button
+          class="filter-chip"
+          v-for="value in filters[key]"
+          :key="value"
+          @click="emit('change', { ...filters, [key]: filters[key]?.filter((v) => v !== value) })"
+        >
+          {{ key }} · {{ key === "rating" ? value : (names[value] ?? "Unavailable") }}
+          <X :size="13" /></button
+      ></template>
       <button
         v-if="filters.favorite"
         class="filter-chip"

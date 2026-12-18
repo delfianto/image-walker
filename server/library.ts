@@ -13,7 +13,14 @@ import {
   type MediaFilters,
   type MediaItem,
 } from "../shared/library";
-import { favoriteMatch, mediaPredicate, openGenerationIndex } from "./generation-index";
+import { openWorkspace } from "./workspace";
+import {
+  activeLibrary,
+  ratingValue,
+  favoriteMatch,
+  mediaPredicate,
+  openGenerationIndex,
+} from "./generation-index";
 import { mediaInspection, mediaVersion } from "./metadata";
 import { videoCapabilities, videoPoster } from "./video";
 
@@ -106,6 +113,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
     if (!db.query<{ user_version: number }, []>("PRAGMA user_version").get()!.user_version)
       db.exec("PRAGMA user_version=1");
   }).immediate();
+  const workspace = openWorkspace(db, libraryId, revision, ensureCurrent);
   const generationIndex = openGenerationIndex(db);
 
   const rootRecord = db.query<{ root: string }, []>("SELECT root FROM library_root");
@@ -346,6 +354,9 @@ export async function openLibrary(source: string | undefined, storage: string) {
     const items = db
       .query<GalleryItem, Record<string, string | number | null>>(`
       SELECT path, name, folder, kind, modified, bytes, file_version AS revision, ${favoriteMatch} AS favorite,
+      ${ratingValue} AS rating,
+      (SELECT json_group_array(m.group_id) FROM memberships m JOIN groups g ON g.id=m.group_id
+       WHERE m.path=media.path AND m.version=media.file_version AND g.library_id=${activeLibrary}) AS groups,
       json_extract(summary.settings,'$.width') AS width,
       json_extract(summary.settings,'$.height') AS height,
       json_extract(summary.settings,'$.model') AS model
@@ -364,6 +375,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
     const hasNext = items.length > pageSize;
     if (hasNext) items.pop();
     for (const item of items) {
+      item.groups = JSON.parse(String(item.groups));
       item.revision = revision(item.revision);
       item.favorite = Boolean(item.favorite);
     }
@@ -513,5 +525,5 @@ export async function openLibrary(source: string | undefined, storage: string) {
     return job;
   }
 
-  return { setFavorites, revisions, browse, facets, indexStatus, original, thumbnail };
+  return { workspace, setFavorites, revisions, browse, facets, indexStatus, original, thumbnail };
 }

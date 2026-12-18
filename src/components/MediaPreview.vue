@@ -17,6 +17,7 @@ import { mediaUrl, type GalleryItem as MediaItem } from "../../shared/library";
 import { preference } from "../preferences";
 import { clamp } from "../viewport";
 import ImageViewport from "./ImageViewport.vue";
+import { useWorkspace } from "../workspace";
 import FavoriteButton from "./FavoriteButton.vue";
 import FavoriteError from "./FavoriteError.vue";
 import MediaDetailsPanel from "./MediaDetailsPanel.vue";
@@ -37,6 +38,7 @@ const emit = defineEmits<{
   step: [delta: number];
   select: [item: MediaItem];
 }>();
+const { open } = useWorkspace();
 const slides = useSlideshow(toRef(props, "item"), props.advance);
 const { playing, seconds, ready, message, pause } = slides;
 const dialog = ref<HTMLDialogElement | null>(null);
@@ -210,6 +212,17 @@ function onKeys(event: KeyboardEvent) {
           <X :size="22" />
         </button>
       </header>
+      <div class="preview-organize">
+        <button
+          class="btn btn-ghost btn-xs"
+          @click="
+            pause();
+            open('Organize', [item]);
+          "
+        >
+          Organize {{ item.rating ? item.rating + " ★" : "" }}
+        </button>
+      </div>
       <FavoriteError />
       <div class="pin-status" v-if="pins.length && item.kind === 'image'" role="status">
         {{

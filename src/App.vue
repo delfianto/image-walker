@@ -6,6 +6,7 @@ import {
   Folders,
   Images,
   Heart,
+  Tags,
   PanelLeft,
   LayoutGrid,
   Info,
@@ -31,6 +32,8 @@ import MediaCard from "./components/MediaCard.vue";
 import MediaPreview from "./components/MediaPreview.vue";
 import DisplayMenu from "./components/DisplayMenu.vue";
 import { useDisplay } from "./display";
+import { provideWorkspace } from "./workspace";
+import Workspace from "./components/Workspace.vue";
 import Comparison from "./components/Comparison.vue";
 import { checkItems, useSelection } from "./selection";
 import { provideFavorites } from "./favorites";
@@ -188,6 +191,24 @@ function followFolder(
   navigate(folder, view, filters);
 }
 
+const { open, panel, api } = provideWorkspace(libraryId, route, navigate, () => {
+  if (preview.value) refreshAfterPreview = true;
+  else void loadFolder();
+});
+const groupNames = ref<Record<string, string>>({});
+watch(
+  [route, libraryId, panel],
+  async () => {
+    if (libraryId.value && (route.value.filters.tag || route.value.filters.collection))
+      try {
+        const groups = await api<{ id: string; name: string }[]>("groups");
+        groupNames.value = Object.fromEntries(groups.map((g) => [g.id, g.name]));
+      } catch {
+        groupNames.value = {};
+      }
+  },
+  { immediate: true },
+);
 const { save, busy, failure } = provideFavorites(
   () => libraryId.value,
   (batch, state, bulk) => {
@@ -284,6 +305,7 @@ async function loadFolder(refresh = false) {
     const result = await fetchPage(folder, view, task.signal, filters, undefined, refresh);
     if (task.signal.aborted) return;
     if (libraryId.value !== result.libraryId) {
+      panel.value = "";
       clear(false);
       pins.value = [];
       comparing.value = false;
@@ -497,6 +519,13 @@ watch(
         >
           <Heart :size="17" /><span class="view-label">Favorites</span>
         </button>
+        <button
+          aria-label="Organize"
+          title="Tags, ratings and collections"
+          @click="open('Organize', [...selected.values()])"
+        >
+          <Tags :size="17" /><span class="view-label">Organize</span>
+        </button>
       </div>
 
       <nav v-if="rootFolders.length" class="folder-nav" aria-label="Library folders">
@@ -586,6 +615,7 @@ watch(
         Favorites are shared across this library.
       </p>
       <GenerationFilters
+        :names="groupNames"
         :folder="route.folder"
         :filters="route.filters"
         :status="indexStatus"
@@ -765,6 +795,9 @@ watch(
           <span v-else>Pin another image to compare</span>
         </template>
         <template v-if="selected.size">
+          <button class="btn btn-sm" @click="open('Organize', [...selected.values()])">
+            Organize selection
+          </button>
           <button
             class="btn btn-sm"
             :disabled="!canCompare"
@@ -800,6 +833,7 @@ watch(
     <code>{{ serverFolder }}</code>
     <form method="dialog"><button class="btn btn-sm" type="submit">Done</button></form>
   </dialog>
+  <Workspace />
   <MediaPreview
     :item="preview"
     :pins="pins"

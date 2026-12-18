@@ -2,7 +2,7 @@
 
 **Goal** — Help people find a generation, compare alternatives, keep the best results and reuse the settings that produced them. Opening the app should still take someone directly to their folders.
 
-**Status** — All seven P0 milestones are complete. P1 and P2 remain planned. See the [UI tour](ui-tour.md) for the current controls.
+**Status** — See the tracker for verified milestones. See the [UI tour](ui-tour.md) for the current controls.
 
 The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?modelVersionId=3521330) inspired the comparison, organization and prompt reuse ideas. The [Image Walker UI tour](ui-tour.md) documents the starting point. Routes, schemas, limits and shortcuts below are proposed designs. Record changes to those decisions here as work proceeds.
 
@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 7/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 0/5** · **P2 — 0/6**
+**Overall — 8/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 1/5** · **P2 — 0/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -21,7 +21,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | A5  | [First release verification](#a5-first-release-verification)                       | P0       | A1–A4                        | S      | Done    | [ea33d42](https://github.com/delfianto/image-walker/commit/ea33d42) Production build eae556f, see first release evidence record                                              |
 | [x]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Done    | [d41c5ba](https://github.com/delfianto/image-walker/commit/d41c5ba) Indexed summary test, Chromium display settings, 320 px overflow, resize, 1945 px Back restoration       |
 | [x]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Done    | [f0ffe01](https://github.com/delfianto/image-walker/commit/f0ffe01) Chromium 1280/320, four panes, active pair, slider endpoints, slideshow pause and page boundary          |
-| [ ]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Planned | —                                                                                                                                                                            |
+| [x]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Done    | workspace.test.ts, Chromium 1280/320, 26 tests                                                                                                                               |
 | [ ]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Planned | —                                                                                                                                                                            |
 | [ ]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Planned | —                                                                                                                                                                            |
 | [ ]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Planned | —                                                                                                                                                                            |
@@ -197,12 +197,12 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 
 ### C1 Tags, ratings and collections
 
-- [ ] Extend A2 storage with optional ratings from 1 to 5, named tags, named collections and unique membership records. Keep an unrated state distinct from one star. Scope every relation to its library.
-- [ ] Define trimming, case matching, Unicode handling, length limits and duplicate-name errors. Preserve original display spelling. Index membership lookups in both directions.
-- [ ] Add create, rename and remove actions. Explain how many memberships will change before removing a tag or collection. Never modify original files. Keep empty manual collections visible.
-- [ ] Offer bulk **Add tags**, **Remove tags**, **Rate**, **Clear rating** and **Add to collection** with mixed-state indicators. Reuse A2 validation, transaction boundaries and failure handling.
-- [ ] Add collection links with covers and counts. Show the current scope and provide a deliberate way to open a collection across the whole library. Support filter chips for tag, collection and rating.
-- [ ] Test memberships across restarts, stale file revisions and root changes. Keep manual memberships separate from the rule-based collections defined in C2.
+- [x] Extend A2 storage with optional ratings from 1 to 5, named tags, named collections and unique membership records. Keep an unrated state distinct from one star. Scope every relation to its library.
+- [x] Define trimming, case matching, Unicode handling, length limits and duplicate-name errors. Preserve original display spelling. Index membership lookups in both directions.
+- [x] Add create, rename and remove actions. Explain how many memberships will change before removing a tag or collection. Never modify original files. Keep empty manual collections visible.
+- [x] Offer bulk **Add tags**, **Remove tags**, **Rate**, **Clear rating** and **Add to collection** with mixed-state indicators. Reuse A2 validation, transaction boundaries and failure handling.
+- [x] Add collection links with covers and counts. Show the current scope and provide a deliberate way to open a collection across the whole library. Support filter chips for tag, collection and rating.
+- [x] Test memberships across restarts, stale file revisions and root changes. Keep manual memberships separate from the rule-based collections defined in C2.
 
 **Acceptance** — Add one image to two collections, rename a tag, change a mixed selection's rating and remove a collection. The image and its other memberships remain intact. Multiple overlapping memberships never duplicate a result or inflate its count.
 

@@ -1,0 +1,144 @@
+import type { Database } from "bun:sqlite";
+import type { Group, MediaItem } from "../shared/library";
+import { LibraryError } from "./library";
+
+export function invalid(message = "Invalid library request."): never {
+  throw new LibraryError(message, 400);
+}
+export function text(value: unknown, max = 80) {
+  if (
+    typeof value !== "string" ||
+    !value.trim() ||
+    value.trim().length > max ||
+    value.includes("\0")
+  )
+    invalid(`Enter a name between 1 and ${max} characters.`);
+  return value.trim().normalize("NFC");
+}
+export function openWorkspace(
+  db: Database,
+  libraryId: () => string,
+  revision: (v: string) => string,
+  ensure: () => Promise<void>,
+) {
+  db.transaction(() =>
+    db.exec(`
+ CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY,library_id TEXT NOT NULL REFERENCES libraries(id),kind TEXT NOT NULL,name TEXT NOT NULL,normalized TEXT NOT NULL,UNIQUE(library_id,kind,normalized));
+ CREATE TABLE IF NOT EXISTS memberships(group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,path TEXT NOT NULL,version TEXT NOT NULL,PRIMARY KEY(group_id,path,version)) WITHOUT ROWID;
+ CREATE INDEX IF NOT EXISTS membership_path ON memberships(path,version);
+ CREATE TABLE IF NOT EXISTS ratings(library_id TEXT NOT NULL REFERENCES libraries(id),path TEXT NOT NULL,version TEXT NOT NULL,stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5),PRIMARY KEY(library_id,path,version)) WITHOUT ROWID;
+ `),
+  ).immediate();
+  function checked(item: unknown) {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      !("path" in item) ||
+      !("revision" in item) ||
+      typeof item.path !== "string"
+    )
+      invalid();
+    const row = db
+      .query<{ version: string }, [string]>(
+        "SELECT file_version AS version FROM media WHERE path=?",
+      )
+      .get(item.path);
+    if (!row || revision(row.version) !== item.revision)
+      throw new LibraryError("File changed. Refresh and select again.", 409);
+    return { path: item.path, version: row.version };
+  }
+  const change = db.transaction((id: string, input: Record<string, unknown>) => {
+    const { action, kind, items } = input;
+    if (action === "groups") {
+      const rows = db
+        .query<
+          Omit<Group, "cover"> & { path: string | null },
+          [string]
+        >(`SELECT g.id,g.name,g.kind,count(media.path) AS count,min(media.path) AS path
+     FROM groups g LEFT JOIN memberships m ON g.id=m.group_id
+     LEFT JOIN media ON media.path=m.path AND media.file_version=m.version
+     WHERE g.library_id=? GROUP BY g.id ORDER BY g.normalized`)
+        .all(id);
+      const cover = db.query<MediaItem, [string]>(
+        "SELECT path,name,folder,kind,modified,bytes FROM media WHERE path=?",
+      );
+      return rows.map(({ path, ...row }) => ({ ...row, cover: path ? cover.get(path) : null }));
+    }
+    const group = typeof input.group === "string" ? input.group : "";
+    if (
+      action !== "create" &&
+      action !== "rate" &&
+      !db.query("SELECT id FROM groups WHERE id=? AND library_id=?").get(group, id)
+    )
+      invalid("Choose an existing tag or collection.");
+    if (action === "create" || action === "rename") {
+      if (kind !== "tag" && kind !== "collection") invalid();
+      const name = text(input.name),
+        key = name.toLowerCase();
+      if (
+        db
+          .query("SELECT 1 FROM groups WHERE library_id=? AND kind=? AND normalized=? AND id<>?")
+          .get(id, kind, key, action === "create" ? "" : group)
+      )
+        invalid("This name is already in use.");
+      if (action === "create")
+        db.query("INSERT INTO groups VALUES(?,?,?,?,?)").run(
+          crypto.randomUUID(),
+          id,
+          kind,
+          name,
+          key,
+        );
+      else
+        db.query("UPDATE groups SET name=?,normalized=? WHERE id=? AND kind=?").run(
+          name,
+          key,
+          group,
+          kind,
+        );
+    } else if (action === "delete") {
+      db.query("DELETE FROM groups WHERE id=?").run(group);
+    } else {
+      if (!Array.isArray(items) || items.length < 1 || items.length > 100)
+        invalid("Choose 1–100 items per batch.");
+      for (const item of items) {
+        const { path, version } = checked(item);
+        if (action === "rate") {
+          const stars = input.stars;
+          if (typeof stars !== "number" || !Number.isInteger(stars) || stars < 0 || stars > 5)
+            invalid();
+          if (stars)
+            db.query("INSERT OR REPLACE INTO ratings VALUES(?,?,?,?)").run(
+              id,
+              path,
+              version,
+              stars,
+            );
+          else
+            db.query("DELETE FROM ratings WHERE library_id=? AND path=? AND version=?").run(
+              id,
+              path,
+              version,
+            );
+        } else if (action === "add")
+          db.query("INSERT OR IGNORE INTO memberships VALUES(?,?,?)").run(group, path, version);
+        else if (action === "remove")
+          db.query("DELETE FROM memberships WHERE group_id=? AND path=? AND version=?").run(
+            group,
+            path,
+            version,
+          );
+        else invalid();
+      }
+    }
+    return { ok: true };
+  });
+  return async function workspace(body: unknown) {
+    if (!body || typeof body !== "object") invalid();
+    const input = body as Record<string, unknown>;
+    await ensure();
+    const id = libraryId();
+    if (input.libraryId !== id) throw new LibraryError("Library changed. Reload this page.", 409);
+    return change.immediate(id, input);
+  };
+}
