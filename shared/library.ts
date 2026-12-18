@@ -122,6 +122,7 @@ export interface Group {
   cover: MediaItem | null;
 }
 export type MediaFilters = {
+  bucket?: string[];
   identity?: string;
   rules?: Rule[];
   tag?: string[];
@@ -173,6 +174,9 @@ export function readMediaFilters(query: URLSearchParams): MediaFilters {
   const type = query.get("type");
   return {
     ...extra,
+    ...(query.has("bucket")
+      ? { bucket: [...new Set(query.getAll("bucket"))].slice(0, 20).map((s) => s.slice(0, 1200)) }
+      : {}),
     ...(query.get("identity") ? { identity: query.get("identity")!.slice(0, 80) } : {}),
     ...(rules.length ? { rules } : {}),
     ...(query.has("favorite", "1") ? { favorite: true } : {}),
@@ -185,6 +189,7 @@ export function readMediaFilters(query: URLSearchParams): MediaFilters {
 export function writeMediaFilters(query: URLSearchParams, filters: MediaFilters) {
   for (const key of groupFilters) for (const v of filters[key] ?? []) query.append(key, v);
   for (const r of filters.rules ?? []) query.append("where", token(r));
+  for (const value of filters.bucket ?? []) query.append("bucket", value);
   if (filters.identity) query.set("identity", filters.identity);
   if (filters.kind) query.set("type", filters.kind);
   if (filters.favorite) query.set("favorite", "1");
@@ -196,6 +201,7 @@ export function writeMediaFilters(query: URLSearchParams, filters: MediaFilters)
 
 export function hasMediaFilters(filters: MediaFilters) {
   return Boolean(
+    filters.bucket?.length ||
     filters.identity ||
     filters.rules?.length ||
     groupFilters.some((k) => filters[k]?.length) ||

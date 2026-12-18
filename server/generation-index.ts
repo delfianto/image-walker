@@ -11,6 +11,7 @@ import {
   type MediaItem,
 } from "../shared/library";
 import { prefetchCivitaiModels } from "./civitai";
+import { bucketPredicate } from "./analytics";
 import { mediaInspection, mediaVersion } from "./metadata";
 import { videoCapabilities } from "./video";
 
@@ -74,6 +75,13 @@ export function mediaPredicate(
     values.end = folder + "0";
   }
 
+  for (const [index, key] of (filters.bucket ?? []).entries()) {
+    const match = bucketPredicate(key);
+    if (match) {
+      conditions.push(match.sql.replace("$bucket", "$bucket" + index));
+      values["bucket" + index] = match.label;
+    } else conditions.push("0");
+  }
   if (filters.favorite) conditions.push(favoriteMatch);
   for (const key of ["tag", "collection"] as const) {
     if (!filters[key]?.length) continue;

@@ -219,6 +219,7 @@ function apply() {
     </div>
     <div
       v-if="
+        filters.bucket ||
         filters.identity ||
         filters.rules?.length ||
         filters.favorite ||
@@ -231,6 +232,14 @@ function apply() {
       class="applied-filters"
       aria-label="Applied filters"
     >
+      <button
+        v-for="value in filters.bucket"
+        :key="value"
+        class="filter-chip"
+        @click="emit('change', { ...filters, bucket: filters.bucket?.filter((v) => v !== value) })"
+      >
+        {{ value }} <X :size="13" />
+      </button>
       <button
         v-if="filters.identity"
         class="filter-chip"

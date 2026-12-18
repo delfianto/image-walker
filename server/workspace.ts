@@ -4,7 +4,8 @@ import type { Group, MediaItem } from "../shared/library";
 import { visualJobs } from "./visual";
 import { promptStore } from "./prompts";
 import { favoriteMatch, ratingValue } from "./generation-index";
-import { models } from "./explore";
+import { analytics } from "./analytics";
+import { scope, models } from "./explore";
 import { LibraryError } from "./library";
 
 export function invalid(message = "Invalid library request."): never {
@@ -193,6 +194,7 @@ export function openWorkspace(
     }
     if (input.action === "similarity") return similarity(id, input);
     if (input.action === "duplicates") return duplicates(id, input);
+    if (input.action === "analytics") return analytics(db, scope(input));
     if (input.action === "models") return models(db, input);
     return change.immediate(id, input);
   };

@@ -282,3 +282,11 @@ not match a different screenshot. It missed a center crop. The four-bit
 threshold and bounded candidates per hash band trade recall for speed. Flat
 images can match by coincidence. Fingerprints use up to 128 text bytes per
 file plus paths, versions and SQLite overhead. Scans read local files only.
+
+## 18. Analytics
+
+**Analytics** summarizes the active folder, filters and current index. Select
+a value to open its gallery. Counts use distinct files, exclude album-only
+model references and group modification timestamps by UTC month. The longest
+side is measured after orientation. Tables show up to 30 values. Counts are
+recalculated when the panel opens or you choose **Refresh counts**.

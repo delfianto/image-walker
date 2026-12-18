@@ -6,6 +6,7 @@ import {
   Folders,
   Images,
   Heart,
+  ChartColumn,
   Copy,
   History,
   BookOpen,
@@ -605,6 +606,9 @@ watch(
         </button>
         <button aria-label="Duplicates" title="Duplicates" @click="open('Duplicates')">
           <Copy :size="17" /><span class="view-label">Duplicates</span>
+        </button>
+        <button aria-label="Analytics" title="Analytics" @click="open('Analytics')">
+          <ChartColumn :size="17" /><span class="view-label">Analytics</span>
         </button>
       </div>
 

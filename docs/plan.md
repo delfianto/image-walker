@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 14/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 5/5** · **P2 — 2/6**
+**Overall — 15/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 5/5** · **P2 — 3/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -28,7 +28,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Done    | Chromium keyboard review, history opt-in, clear and text-entry checks                                                                                                        |
 | [x]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Done    | Seven transformation fixtures, comparison and persistent dismissal after restart                                                                                             |
 | [x]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Done    | Local CPU benchmark, opt-in and disabled states, source exclusion and index removal                                                                                          |
-| [ ]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Planned | —                                                                                                                                                                            |
+| [x]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Done    | Scoped Euler total and linked gallery matched. 30,000-row synthetic SQLite plans and summary took 44 ms locally.                                                             |
 | [ ]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Planned | —                                                                                                                                                                            |
 | [ ]  | D5  | [ComfyUI handoff](#d5-comfyui-handoff)                                             | P2       | C4                           | L      | Planned | —                                                                                                                                                                            |
 | [ ]  | D6  | [Multiple library roots](#d6-multiple-library-roots)                               | P2       | A2, C2                       | L      | Planned | —                                                                                                                                                                            |
@@ -295,10 +295,10 @@ Treat each item as a separate project. Start with a small feasibility test and r
 
 ### D3 Generation analytics
 
-- [ ] Build scoped SQLite aggregates for model frequency, common samplers, dimension ranges and activity by file modification date. Count distinct matching media and report the denominator.
-- [ ] Show metadata coverage and separate unknown values. Avoid presenting modification dates as confirmed generation timestamps or inferred album models as confirmed generation settings.
-- [ ] Make chart categories open matching gallery filters. Provide a keyboard-accessible table and useful empty states for incomplete indexing.
-- [ ] Check query plans on large libraries. Invalidate any cached totals after refresh, annotation changes or metadata backfill.
+- [x] Build scoped SQLite aggregates for model frequency, common samplers, dimension ranges and activity by file modification date. Count distinct matching media and report the denominator.
+- [x] Show metadata coverage and separate unknown values. Avoid presenting modification dates as confirmed generation timestamps or inferred album models as confirmed generation settings.
+- [x] Make chart categories open matching gallery filters. Provide a keyboard-accessible table and useful empty states for incomplete indexing.
+- [x] Check query plans on large libraries. Invalidate any cached totals after refresh, annotation changes or metadata backfill.
 
 **Acceptance** — For a known fixture set, linked gallery totals match aggregates. Multiple LoRAs can contribute to multiple categories without inflating the overall media count. Empty libraries and partial indexes show useful explanations.
 
