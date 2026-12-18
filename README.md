@@ -84,3 +84,7 @@ Only the `thumbnails` subdirectory is disposable. Back up original media separat
 Favorites refer to a specific path and file revision under the configured
 root. Moving, replacing or changing a file can hide its old favorite. Old
 records are retained, and new files never inherit favorites by name alone.
+
+Use the selection circle to favorite a group or compare two images. Pin images
+in the preview to compare across folders. Zoom, pan and copy generation
+settings without leaving the preview. [See the viewing and comparison controls](docs/ui-tour.md#9-inspect-and-compare-images).

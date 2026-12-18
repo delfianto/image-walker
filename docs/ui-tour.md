@@ -155,3 +155,41 @@ Civitai lookups are enabled by default. Set `IMAGE_WALKER_CIVITAI_LOOKUP=0` to
 keep model hashes local and leave model names unlinked.
 
 [Back to setup instructions](../README.md#run-locally)
+
+## 8. Select and favorite media
+
+Use the circle on a tile to start selecting. Click more tiles or Shift-click
+the end of a range. **Select loaded** includes only the pages already loaded.
+The eye opens a preview while selecting. Press Escape to close a preview,
+then Escape again to clear selection. Changing folder, view or filters clears
+ordinary selection.
+
+Use the heart on a tile or in the preview for one file. Use **Add to favorites**
+or **Remove from favorites** for a group. Choose **Favorites** in the sidebar
+to filter the current folder and its descendants, including videos. These
+choices are shared by everyone using this server. See the [backup and file
+identity notes](../README.md#favorites-and-backups) before moving media.
+
+## 9. Inspect and compare images
+
+Zoom with the wheel, pinch or use the zoom buttons. The percentage button
+sets actual size. **Fit** resets zoom and position. Drag a zoomed image to pan.
+With the image focused, use + and − to zoom, 1 for actual size and 0 to fit.
+Use the arrows to pan when zoomed. Drag the details divider on desktop or
+focus it and press Left or Right. Fullscreen hides details until you exit.
+**Copy generation settings** includes recorded prompts, model references
+and sampling passes. It works offline, as do favorites and comparison.
+
+![Comparison showing prompt changes in two test images](screenshots/comparison.jpg)
+
+Select two images and choose **Compare**. To compare across folders, open
+the first image and choose **Pin for comparison**. Close the preview and
+repeat in another folder. Choose **Open comparison** in the bottom bar.
+Pins last until you remove them, reload the page or change libraries.
+
+Use **Link zoom and pan** to inspect the same relative area in both images.
+On a phone, switch between the labeled images. **Swap** reverses the comparison.
+Open **Sampling** to see changed settings. Turn off **Only show differences**
+to include unchanged fields. Missing data is labeled unavailable. Matching
+workflow summaries do not guarantee matching graphs. **Replace** removes
+an image so you can pin another.

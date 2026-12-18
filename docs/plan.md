@@ -10,28 +10,28 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 4/18 complete** · **First release — 4/5** · **Remaining P0 — 0/2** · **P1 — 0/5** · **P2 — 0/6**
+**Overall — 5/18 complete** · **First release — 5/5** · **Remaining P0 — 0/2** · **P1 — 0/5** · **P2 — 0/6**
 
-| Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                 |
-| ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------- |
-| [x]  | A1  | [Multi-select and action bar](#a1-multi-select-and-action-bar)                     | P0       | —                            | M      | Done    | Chromium 1280/320, Feed range across pages, keyboard preview, 17 tests                                   |
-| [x]  | A2  | [Favorites and durable storage](#a2-favorites-and-durable-storage)                 | P0       | A1 for bulk actions          | M      | Done    | server/favorites.test.ts, generation-index tests, upgraded database, dev and production Chromium         |
-| [x]  | A3  | [Image viewer controls](#a3-image-viewer-controls)                                 | P0       | —                            | M      | Done    | src/viewport.test.ts, desktop and mobile zoom, fullscreen, EXIF rotation, video and exact seed clipboard |
-| [x]  | A4  | [Compare two images](#a4-compare-two-images)                                       | P0       | A1, A3                       | M      | Done    | src/compare.test.ts, Chromium cross-folder pins, compare, swap, focus return and linked zoom             |
-| [ ]  | A5  | [First release verification](#a5-first-release-verification)                       | P0       | A1–A4                        | S      | Planned | —                                                                                                        |
-| [ ]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Planned | —                                                                                                        |
-| [ ]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Planned | —                                                                                                        |
-| [ ]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Planned | —                                                                                                        |
-| [ ]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Planned | —                                                                                                        |
-| [ ]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Planned | —                                                                                                        |
-| [ ]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Planned | —                                                                                                        |
-| [ ]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Planned | —                                                                                                        |
-| [ ]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Planned | —                                                                                                        |
-| [ ]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Planned | —                                                                                                        |
-| [ ]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Planned | —                                                                                                        |
-| [ ]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Planned | —                                                                                                        |
-| [ ]  | D5  | [ComfyUI handoff](#d5-comfyui-handoff)                                             | P2       | C4                           | L      | Planned | —                                                                                                        |
-| [ ]  | D6  | [Multiple library roots](#d6-multiple-library-roots)                               | P2       | A2, C2                       | L      | Planned | —                                                                                                        |
+| Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
+| ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [x]  | A1  | [Multi-select and action bar](#a1-multi-select-and-action-bar)                     | P0       | —                            | M      | Done    | [167ad5a](https://github.com/delfianto/image-walker/commit/167ad5a) Chromium 1280/320, Feed range across pages, keyboard preview, 17 tests                                   |
+| [x]  | A2  | [Favorites and durable storage](#a2-favorites-and-durable-storage)                 | P0       | A1 for bulk actions          | M      | Done    | [a4169d4](https://github.com/delfianto/image-walker/commit/a4169d4) server/favorites.test.ts, generation-index tests, upgraded database, dev and production Chromium         |
+| [x]  | A3  | [Image viewer controls](#a3-image-viewer-controls)                                 | P0       | —                            | M      | Done    | [218ce5c](https://github.com/delfianto/image-walker/commit/218ce5c) src/viewport.test.ts, desktop and mobile zoom, fullscreen, EXIF rotation, video and exact seed clipboard |
+| [x]  | A4  | [Compare two images](#a4-compare-two-images)                                       | P0       | A1, A3                       | M      | Done    | [eae556f](https://github.com/delfianto/image-walker/commit/eae556f) src/compare.test.ts, Chromium cross-folder pins, compare, swap, focus return and linked zoom             |
+| [x]  | A5  | [First release verification](#a5-first-release-verification)                       | P0       | A1–A4                        | S      | Done    | Production build eae556f, see first release evidence record                                                                                                                  |
+| [ ]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Planned | —                                                                                                                                                                            |
+| [ ]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Planned | —                                                                                                                                                                            |
+| [ ]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Planned | —                                                                                                                                                                            |
+| [ ]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Planned | —                                                                                                                                                                            |
+| [ ]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Planned | —                                                                                                                                                                            |
+| [ ]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Planned | —                                                                                                                                                                            |
+| [ ]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Planned | —                                                                                                                                                                            |
+| [ ]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Planned | —                                                                                                                                                                            |
+| [ ]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Planned | —                                                                                                                                                                            |
+| [ ]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Planned | —                                                                                                                                                                            |
+| [ ]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Planned | —                                                                                                                                                                            |
+| [ ]  | D5  | [ComfyUI handoff](#d5-comfyui-handoff)                                             | P2       | C4                           | L      | Planned | —                                                                                                                                                                            |
+| [ ]  | D6  | [Multiple library roots](#d6-multiple-library-roots)                               | P2       | A2, C2                       | L      | Planned | —                                                                                                                                                                            |
 
 ### How to maintain the tracker
 
@@ -161,11 +161,11 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 
 ### A5 First release verification
 
-- [ ] Complete all applicable checks in [Verification checks](#verification-checks) for A1–A4. Attach results, including any browser-specific limitations.
-- [ ] Verify the end-to-end scenario at the start of this release on desktop and mobile. Repeat it with Civitai disabled and a partially indexed library.
-- [ ] Confirm that no selected item, pin, pending request or annotation leaks across roots and that no original file was modified.
-- [ ] Update the [UI tour](ui-tour.md), screenshots and [README](../README.md) with controls, shared favorites scope, offline behavior, backup steps and limitations around moved files.
-- [ ] Test upgrading a copy of an existing data directory, restoring its backup and reopening with the previous build. Record the tested versions and recovery steps.
+- [x] Complete all applicable checks in [Verification checks](#verification-checks) for A1–A4. Attach results, including any browser-specific limitations.
+- [x] Verify the end-to-end scenario at the start of this release on desktop and mobile. Repeat it with Civitai disabled and a partially indexed library.
+- [x] Confirm that no selected item, pin, pending request or annotation leaks across roots and that no original file was modified.
+- [x] Update the [UI tour](ui-tour.md), screenshots and [README](../README.md) with controls, shared favorites scope, offline behavior, backup steps and limitations around moved files.
+- [x] Test upgrading a copy of an existing data directory, restoring its backup and reopening with the previous build. Record the tested versions and recovery steps.
 
 **Acceptance** — A1–A4 are Done, the release checks have evidence, and any remaining issues are documented with an explicit disposition. Data loss, broken navigation, failed migrations and inaccessible primary actions block release.
 
@@ -384,16 +384,29 @@ Capture cold and warm runs separately. Record time to first visible media, time 
 
 ### First release evidence record
 
-| Check                                   | Complete | Evidence or outstanding issue |
-| --------------------------------------- | -------- | ----------------------------- |
-| Type checks, formatting and lint        | [ ]      | Pending                       |
-| Bun tests and production build          | [ ]      | Pending                       |
-| Desktop and mobile browser matrix       | [ ]      | Pending                       |
-| Keyboard, focus, themes and zoom        | [ ]      | Pending                       |
-| Migration, restore and refresh fixtures | [ ]      | Pending                       |
-| Offline behavior and write validation   | [ ]      | Pending                       |
-| Performance baseline and comparison     | [ ]      | Pending                       |
-| Documentation and screenshots           | [ ]      | Pending                       |
+Tested production revision `eae556f` with Bun 1.4.5 and headless Chromium on Linux. Mobile results use touch-enabled browser emulation. The temporary media tree and test databases are outside Git.
+
+| Check                                   | Complete | Evidence or outstanding issue                                                                                                                                                                                                               |
+| --------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Type checks, formatting and lint        | [x]      | `bun run check` passed.                                                                                                                                                                                                                     |
+| Bun tests and production build          | [x]      | 23 tests passed and `bun run build` succeeded.                                                                                                                                                                                              |
+| Desktop and mobile browser matrix       | [x]      | 1280, 390 and 320 px. Folders, nested Back, 136 Feed items across three pages and two groups, Wall, cross-folder pins, comparison and favorites.                                                                                            |
+| Keyboard, focus, themes and zoom        | [x]      | Light and dark, Enter, Escape, comparison focus return, actual size, EXIF rotation, fullscreen, divider keys and video switching.                                                                                                           |
+| Migration, restore and refresh fixtures | [x]      | Upgraded a SQLite backup from `983f1bd`. Opened a second restored copy with the previous build. Checked added, moved, deleted and replaced files in favorites tests. SHA-256 checksums of all 144 test media were unchanged after browsing. |
+| Offline behavior and write validation   | [x]      | Civitai lookup disabled. Verified same-origin PUT through Vite and production, rejected foreign origin, stale batch rollback, retry after a simulated 409 and HTTP 206 video range response.                                                |
+| Performance baseline and comparison     | [x]      | See measurements below.                                                                                                                                                                                                                     |
+| Documentation and screenshots           | [x]      | [UI tour](ui-tour.md#9-inspect-and-compare-images) and [backup instructions](../README.md#favorites-and-backups).                                                                                                                           |
+
+#### Local performance sample
+
+First navigation and repeat navigation in a fresh browser context on each build, same 136-item Feed and viewport. Times are milliseconds from navigation until the first thumbnail had intrinsic dimensions, then from scrolling to the bottom until page two rendered. Server caches were not flushed. These single samples are smoke checks, not a statistical benchmark.
+
+| Build   | First thumbnail | Repeat | Next page | Repeat |
+| ------- | --------------- | ------ | --------- | ------ |
+| 983f1bd | 76              | 27     | 67        | 29     |
+| eae556f | 84              | 34     | 68        | 21     |
+
+Neither page made per-card details requests. The JavaScript heap measured 3.26 MiB before comparison and 3.43 MiB sampled after loading two 4096×3072 JPEGs. This excludes decoded pixel buffers and GPU memory. Physical devices, non-Chromium browsers and sustained memory use still need coverage.
 
 ## Decision log
 
