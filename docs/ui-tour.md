@@ -266,3 +266,19 @@ single-key shortcuts. History holds up to 50 file references per library.
 Focus a tile or open a preview and press F to favorite, C to pin, or a number
 from 1 through 5 to rate. I toggles preview details. Press / to focus search.
 These shortcuts leave text fields and video controls alone.
+
+## 17. Duplicate review
+
+Choose **Duplicates**, then **Scan for duplicates**. A single background job
+checks files of matching sizes with SHA-256 and compares a 64-bit grayscale
+difference hash for images. Pause and resume to reuse completed work. Results
+follow the current folder and filters. Each pair in an exact group is shown
+against a representative. **Dismiss pair** hides that pair for those file
+versions. **Compare** opens the viewer. The scan never removes files.
+
+In a seven-file local test the scan found the identical pair, flagged the
+recompressed, resized and desaturated versions as possible matches and did
+not match a different screenshot. It missed a center crop. The four-bit
+threshold and bounded candidates per hash band trade recall for speed. Flat
+images can match by coincidence. Fingerprints use up to 128 text bytes per
+file plus paths, versions and SQLite overhead. Scans read local files only.

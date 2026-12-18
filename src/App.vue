@@ -6,6 +6,7 @@ import {
   Folders,
   Images,
   Heart,
+  Copy,
   History,
   BookOpen,
   Boxes,
@@ -211,6 +212,10 @@ const { open, panel, api, review } = provideWorkspace(
     panel.value = "";
     sourceItem.value = item;
     previewIndex.value = -2;
+  },
+  (items) => {
+    panel.value = "";
+    void openComparison(items);
   },
 );
 const groupNames = ref<Record<string, string>>({});
@@ -597,6 +602,9 @@ watch(
           @click="open('Recently viewed')"
         >
           <History :size="17" /><span class="view-label">Recently viewed</span>
+        </button>
+        <button aria-label="Duplicates" title="Duplicates" @click="open('Duplicates')">
+          <Copy :size="17" /><span class="view-label">Duplicates</span>
         </button>
       </div>
 

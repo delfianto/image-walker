@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 12/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 5/5** · **P2 — 0/6**
+**Overall — 13/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 5/5** · **P2 — 1/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,7 +26,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Done    | Chromium model gallery counts and sampler statistics, two distinct Oak hashes                                                                                                |
 | [x]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Done    | Mobile prompt save and reopen, workflow byte equality after replacement, exact seed                                                                                          |
 | [x]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Done    | Chromium keyboard review, history opt-in, clear and text-entry checks                                                                                                        |
-| [ ]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Planned | —                                                                                                                                                                            |
+| [x]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Done    | Seven transformation fixtures, comparison and persistent dismissal after restart                                                                                             |
 | [ ]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Planned | —                                                                                                                                                                            |
 | [ ]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Planned | —                                                                                                                                                                            |
 | [ ]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Planned | —                                                                                                                                                                            |
@@ -277,10 +277,10 @@ Treat each item as a separate project. Start with a small feasibility test and r
 
 ### D1 Duplicate detection
 
-- [ ] Group potential exact duplicates by file size, then compute a content digest only for candidates. Skip unchanged versions and discard results if the file changes during hashing.
-- [ ] Evaluate a perceptual image hash for visually similar variants. Measure false matches on crops, resizes, recompression, color changes and unrelated compositions. Label exact matches and possible matches separately.
-- [ ] Add a review list with group size, dimensions and file sizes. Send candidates to Compare. Support dismissing false matches without changing files.
-- [ ] Limit concurrency, allow pause and resume, and expose progress and failure counts. Keep near-duplicate video detection outside the first implementation.
+- [x] Group potential exact duplicates by file size, then compute a content digest only for candidates. Skip unchanged versions and discard results if the file changes during hashing.
+- [x] Evaluate a perceptual image hash for visually similar variants. Measure false matches on crops, resizes, recompression, color changes and unrelated compositions. Label exact matches and possible matches separately.
+- [x] Add a review list with group size, dimensions and file sizes. Send candidates to Compare. Support dismissing false matches without changing files.
+- [x] Limit concurrency, allow pause and resume, and expose progress and failure counts. Keep near-duplicate video detection outside the first implementation.
 
 **Acceptance** — Byte-identical copies form an exact group. A recompressed image never appears as an exact copy solely because it looks similar. Dismissing a pair survives restart and all originals remain unchanged.
 

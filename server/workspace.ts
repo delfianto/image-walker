@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { Group, MediaItem } from "../shared/library";
+import { visualJobs } from "./visual";
 import { promptStore } from "./prompts";
 import { favoriteMatch, ratingValue } from "./generation-index";
 import { models } from "./explore";
@@ -53,12 +54,13 @@ export function openWorkspace(
     return { path: item.path, version: row.version };
   }
   const lookup = db.query<MediaItem & { favorite: number; rating: number }, [string, string]>(
-    `SELECT path,name,folder,kind,modified,bytes,${favoriteMatch} AS favorite,${ratingValue} AS rating FROM media WHERE path=? AND file_version=?`,
+    `SELECT path,name,folder,kind,modified,bytes,(SELECT width FROM image_sizes WHERE path=media.path) AS width,(SELECT height FROM image_sizes WHERE path=media.path) AS height,${favoriteMatch} AS favorite,${ratingValue} AS rating FROM media WHERE path=? AND file_version=?`,
   );
   function resolve(path: string, version: string) {
     const item = lookup.get(path, version);
     return item ? { ...item, revision: revision(version), favorite: !!item.favorite } : null;
   }
+  const duplicates = visualJobs(db, original, resolve);
   const prompts = promptStore(db, checked, original, resolve);
   const change = db.transaction((id: string, input: Record<string, unknown>) => {
     const { action, kind, items } = input;
@@ -187,6 +189,7 @@ export function openWorkspace(
         }
       });
     }
+    if (input.action === "duplicates") return duplicates(id, input);
     if (input.action === "models") return models(db, input);
     return change.immediate(id, input);
   };

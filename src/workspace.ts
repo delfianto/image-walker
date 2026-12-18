@@ -12,6 +12,7 @@ export function provideWorkspace(
   navigate: (folder: string, view?: LibraryView, filters?: MediaFilters) => void,
   refresh: () => void,
   source: (item: GalleryItem) => void,
+  compare: (items: GalleryItem[]) => void,
 ) {
   const panel = ref("");
   const targets = ref<GalleryItem[]>([]);
@@ -56,6 +57,7 @@ export function provideWorkspace(
   const context = {
     review: useReview(id),
     source,
+    compare,
     id,
     route,
     panel,
