@@ -1,8 +1,20 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Download, PanelRight, Play, X } from "@lucide/vue";
-import { onMounted, ref, watch } from "vue";
+import {
+  Maximize,
+  Minimize,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  PanelRight,
+  Play,
+  X,
+} from "@lucide/vue";
+import { onUnmounted, onMounted, ref, watch } from "vue";
 import { mediaUrl, type GalleryItem as MediaItem } from "../../shared/library";
 
+import { preference } from "../preferences";
+import { clamp } from "../viewport";
+import ImageViewport from "./ImageViewport.vue";
 import FavoriteButton from "./FavoriteButton.vue";
 import FavoriteError from "./FavoriteError.vue";
 import MediaDetailsPanel from "./MediaDetailsPanel.vue";
@@ -21,7 +33,46 @@ const video = ref<HTMLVideoElement | null>(null);
 const failed = ref(false);
 const showDetails = ref(true);
 
+const panelWidth = preference<number>("panel", 416, (v) => v >= 288 && v <= 640);
+const full = ref(false);
+const container = ref<HTMLElement>();
+const fullButton = ref<HTMLButtonElement>();
+let restoreDetails = true;
+function leaveFull() {
+  full.value = false;
+  showDetails.value = restoreDetails;
+  fullButton.value?.focus();
+}
+function onFullscreen() {
+  if (full.value && !document.fullscreenElement) leaveFull();
+}
+async function toggleFull() {
+  if (full.value) {
+    if (document.fullscreenElement === container.value) await document.exitFullscreen();
+    else leaveFull();
+  } else {
+    restoreDetails = showDetails.value;
+    full.value = true;
+    showDetails.value = false;
+    try {
+      await container.value?.requestFullscreen?.();
+    } catch {
+      /* Expanded dialog remains available. */
+    }
+  }
+}
+onMounted(() => document.addEventListener("fullscreenchange", onFullscreen));
+onUnmounted(() => document.removeEventListener("fullscreenchange", onFullscreen));
+function resize(e: PointerEvent) {
+  if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId))
+    panelWidth.value = clamp(
+      Math.round(dialog.value!.getBoundingClientRect().right - e.clientX),
+      288,
+      640,
+    );
+}
 function syncDialog() {
+  if (!props.item && full.value) leaveFull();
   failed.value = false;
   if (props.item && !dialog.value?.open) dialog.value?.showModal();
   if (!props.item && dialog.value?.open) dialog.value.close();
@@ -52,6 +103,12 @@ watch(
 
 function onKeys(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === "Escape" && full.value) {
+    event.preventDefault();
+    void toggleFull();
+    return;
+  }
+  if (event.target instanceof HTMLTextAreaElement) return;
   if (event.target instanceof HTMLVideoElement || window.getSelection()?.toString()) return;
   const delta =
     event.key === "ArrowLeft" && props.previous
@@ -70,11 +127,23 @@ function onKeys(event: KeyboardEvent) {
   <dialog
     ref="dialog"
     class="preview-dialog"
+    :class="{ expanded: full }"
+    @cancel="
+      if (full) {
+        $event.preventDefault();
+        toggleFull();
+      }
+    "
     aria-labelledby="preview-title"
     @close="emit('close')"
     @keydown="onKeys"
   >
-    <div v-if="item" class="preview">
+    <div
+      v-if="item"
+      ref="container"
+      class="preview"
+      :style="{ '--panel-width': panelWidth + 'px' }"
+    >
       <header>
         <div class="preview-title">
           <h2 id="preview-title">{{ item.name }}</h2>
@@ -89,6 +158,14 @@ function onKeys(event: KeyboardEvent) {
           @click="showDetails = !showDetails"
         >
           <PanelRight :size="18" /> <span>Details</span>
+        </button>
+        <button
+          ref="fullButton"
+          class="btn btn-ghost btn-square"
+          :aria-label="full ? 'Exit fullscreen' : 'Fullscreen'"
+          @click="toggleFull"
+        >
+          <Minimize v-if="full" :size="17" /><Maximize v-else :size="17" />
         </button>
         <FavoriteButton :item="item" />
         <a
@@ -127,13 +204,7 @@ function onKeys(event: KeyboardEvent) {
               <p v-if="failed">
                 This file can’t be previewed in your browser. You can download the original.
               </p>
-              <img
-                v-else-if="item.kind === 'image'"
-                :key="item.path"
-                :src="mediaUrl('original', item)"
-                :alt="item.name"
-                @error="failed = true"
-              />
+              <ImageViewport v-else-if="item.kind === 'image'" :key="item.path" :item="item" />
               <video
                 v-else
                 :key="item.path"
@@ -178,6 +249,21 @@ function onKeys(event: KeyboardEvent) {
             </button>
           </nav>
         </div>
+        <div
+          v-if="showDetails"
+          role="separator"
+          class="panel-divider"
+          aria-orientation="vertical"
+          aria-label="Details width"
+          :aria-valuenow="panelWidth"
+          aria-valuemin="288"
+          aria-valuemax="640"
+          tabindex="0"
+          @pointerdown="($event.currentTarget as HTMLElement).setPointerCapture($event.pointerId)"
+          @pointermove="resize"
+          @keydown.left.stop.prevent="panelWidth = Math.min(640, panelWidth + 16)"
+          @keydown.right.stop.prevent="panelWidth = Math.max(288, panelWidth - 16)"
+        ></div>
         <MediaDetailsPanel v-if="showDetails" :key="item.path" :item="item" />
       </div>
     </div>

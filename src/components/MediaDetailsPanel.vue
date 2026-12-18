@@ -119,6 +119,38 @@ async function readDetails() {
   }
 }
 
+const fallback = ref("");
+const settingsCopied = ref(false);
+async function copySettings() {
+  const g = generation.value;
+  if (!g) return;
+  const text = [
+    g.source,
+    ...(g.multipleOutputs ? ["Multiple outputs, branch may be ambiguous"] : []),
+    ...g.positive.map((v) => "Prompt: " + v),
+    ...g.textInputs.map((v) => "Text input: " + v),
+    ...g.negative.map((v) => "Negative prompt: " + v),
+    ...g.models.map((m) =>
+      [
+        m.kind + ": " + m.name,
+        m.version && "Version: " + m.version,
+        m.hash && "Hash: " + m.hash,
+        m.strength && "Strength: " + m.strength,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ),
+    ...g.passes.flatMap((p) => [p.label, ...p.settings.map((s) => s.label + ": " + s.value)]),
+    ...g.extraSettings.map((s) => s.label + ": " + s.value),
+  ].join("\n");
+  try {
+    await navigator.clipboard.writeText(text);
+    settingsCopied.value = true;
+    fallback.value = "";
+  } catch {
+    fallback.value = text;
+  }
+}
 async function copyRaw() {
   try {
     await navigator.clipboard.writeText(rawJson.value);
@@ -268,6 +300,16 @@ onUnmounted(() => {
             </div>
           </div>
 
+          <button class="btn btn-sm" @click="copySettings">
+            {{ settingsCopied ? "Settings copied" : "Copy generation settings" }}
+          </button>
+          <label v-if="fallback"
+            >Clipboard unavailable. Select and copy below.<textarea
+              readonly
+              :value="fallback"
+              @focus="($event.target as HTMLTextAreaElement).select()"
+            ></textarea>
+          </label>
           <div class="detail-disclosures">
             <details v-if="generation.negative.length">
               <summary>Negative prompt <ChevronDown :size="16" aria-hidden="true" /></summary>
