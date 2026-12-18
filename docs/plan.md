@@ -2,7 +2,7 @@
 
 **Goal** — Help people find a generation, compare alternatives, keep the best results and reuse the settings that produced them. Opening the app should still take someone directly to their folders.
 
-**Status** — Implementation underway. See the tracker for verified milestones. The first release targets selection, favorites, viewer controls and two-image comparison. Gallery customization and richer comparison follow in the same priority tier.
+**Status** — All seven P0 milestones are complete. P1 and P2 remain planned. See the [UI tour](ui-tour.md) for the current controls.
 
 The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?modelVersionId=3521330) inspired the comparison, organization and prompt reuse ideas. The [Image Walker UI tour](ui-tour.md) documents the starting point. Routes, schemas, limits and shortcuts below are proposed designs. Record changes to those decisions here as work proceeds.
 
@@ -18,9 +18,9 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | A2  | [Favorites and durable storage](#a2-favorites-and-durable-storage)                 | P0       | A1 for bulk actions          | M      | Done    | [a4169d4](https://github.com/delfianto/image-walker/commit/a4169d4) server/favorites.test.ts, generation-index tests, upgraded database, dev and production Chromium         |
 | [x]  | A3  | [Image viewer controls](#a3-image-viewer-controls)                                 | P0       | —                            | M      | Done    | [218ce5c](https://github.com/delfianto/image-walker/commit/218ce5c) src/viewport.test.ts, desktop and mobile zoom, fullscreen, EXIF rotation, video and exact seed clipboard |
 | [x]  | A4  | [Compare two images](#a4-compare-two-images)                                       | P0       | A1, A3                       | M      | Done    | [eae556f](https://github.com/delfianto/image-walker/commit/eae556f) src/compare.test.ts, Chromium cross-folder pins, compare, swap, focus return and linked zoom             |
-| [x]  | A5  | [First release verification](#a5-first-release-verification)                       | P0       | A1–A4                        | S      | Done    | Production build eae556f, see first release evidence record                                                                                                                  |
-| [x]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Done    | Indexed summary test, Chromium display settings, 320 px overflow, resize, 1945 px Back restoration                                                                           |
-| [x]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Done    | Chromium 1280/320, four panes, active pair, slider endpoints, slideshow pause and page boundary                                                                              |
+| [x]  | A5  | [First release verification](#a5-first-release-verification)                       | P0       | A1–A4                        | S      | Done    | [ea33d42](https://github.com/delfianto/image-walker/commit/ea33d42) Production build eae556f, see first release evidence record                                              |
+| [x]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Done    | [d41c5ba](https://github.com/delfianto/image-walker/commit/d41c5ba) Indexed summary test, Chromium display settings, 320 px overflow, resize, 1945 px Back restoration       |
+| [x]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Done    | [f0ffe01](https://github.com/delfianto/image-walker/commit/f0ffe01) Chromium 1280/320, four panes, active pair, slider endpoints, slideshow pause and page boundary          |
 | [ ]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Planned | —                                                                                                                                                                            |
 | [ ]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Planned | —                                                                                                                                                                            |
 | [ ]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Planned | —                                                                                                                                                                            |
@@ -78,12 +78,12 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 
 #### Storage and identity
 
-- [ ] Inspect the current root-change and snapshot transactions in `server/library.ts`. Store authored data separately from disposable index rows. Document the backup and restore procedure before shipping writes.
-- [ ] Assign a stable, opaque library ID to each canonical configured root. Keep the mapping in writable storage. Never expose absolute server paths as browser storage keys or accepted mutation targets.
-- [ ] Add a versioned, repeatable migration for an annotation table keyed by library ID, relative path and file version. Include favorite state and update time. Index favorite lookups by library and state. Verify an upgrade from an existing populated database.
-- [ ] Expose an opaque revision derived from the scanner's `file_version` on media items. Inspect how it changes on rescan, rename and replacement. Treat it as a freshness check, never as authorization or a content hash.
-- [ ] Preserve annotations for unchanged items. Hide stale records on replacement, deletion or root switch. Retain unmatched records for recovery. Do not guess move identity from filenames or timestamps. Offer explicit relinking later if needed.
-- [ ] Confirm a failed migration rolls back without changing the current index or annotations. Ensure documented cache cleanup cannot discard favorites.
+- [x] Inspect the current root-change and snapshot transactions in `server/library.ts`. Store authored data separately from disposable index rows. Document the backup and restore procedure before shipping writes.
+- [x] Assign a stable, opaque library ID to each canonical configured root. Keep the mapping in writable storage. Never expose absolute server paths as browser storage keys or accepted mutation targets.
+- [x] Add a versioned, repeatable migration for an annotation table keyed by library ID, relative path and file version. Include favorite state and update time. Index favorite lookups by library and state. Verify an upgrade from an existing populated database.
+- [x] Expose an opaque revision derived from the scanner's `file_version` on media items. Inspect how it changes on rescan, rename and replacement. Treat it as a freshness check, never as authorization or a content hash.
+- [x] Preserve annotations for unchanged items. Hide stale records on replacement, deletion or root switch. Retain unmatched records for recovery. Do not guess move identity from filenames or timestamps. Offer explicit relinking later if needed.
+- [x] Confirm a failed migration rolls back without changing the current index or annotations. Ensure documented cache cleanup cannot discard favorites.
 
 #### Proposed HTTP contract
 
@@ -104,18 +104,18 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 }
 ```
 
-- [ ] Update `shared/library.ts`, browse serialization, filter parsing, filter detection, URL writing and route tests together. Return the active library ID with browse results.
-- [ ] In `server/index.ts`, allow PUT only for the new endpoint. Preserve GET/HEAD behavior elsewhere. Require JSON, enforce same-origin writes including the development proxy, and reject untrusted origins. Do not enable permissive CORS. Test both development and production requests.
-- [ ] Start with a maximum of 100 unique items per request and a bounded body size. Reject malformed values, conflicting duplicates, absolute paths, traversal, unindexed paths and stale revisions. Validate against the active library in the same transaction as the write.
-- [ ] Return actionable errors for invalid input (400), forbidden origin (403), stale library or item (409) and oversized batches (413). Keep each request atomic. For larger selections, process bounded batches and report committed, failed and unattempted counts separately.
-- [ ] Apply the favorite predicate in the shared SQLite query path. Test favorites with prompt, media type and model filters, including results spanning a page boundary.
+- [x] Update `shared/library.ts`, browse serialization, filter parsing, filter detection, URL writing and route tests together. Return the active library ID with browse results.
+- [x] In `server/index.ts`, allow PUT only for the new endpoint. Preserve GET/HEAD behavior elsewhere. Require JSON, enforce same-origin writes including the development proxy, and reject untrusted origins. Do not enable permissive CORS. Test both development and production requests.
+- [x] Start with a maximum of 100 unique items per request and a bounded body size. Reject malformed values, conflicting duplicates, absolute paths, traversal, unindexed paths and stale revisions. Validate against the active library in the same transaction as the write.
+- [x] Return actionable errors for invalid input (400), forbidden origin (403), stale library or item (409) and oversized batches (413). Keep each request atomic. For larger selections, process bounded batches and report committed, failed and unattempted counts separately.
+- [x] Apply the favorite predicate in the shared SQLite query path. Test favorites with prompt, media type and model filters, including results spanning a page boundary.
 
 #### Interface
 
-- [ ] Add a heart toggle to cards and preview plus explicit **Add to favorites** and **Remove from favorites** bulk actions. Keep favorite state synchronized across visible instances.
-- [ ] Serialize rapid changes per item or disable the toggle while pending. On failure, restore the last confirmed state, retain failed selections and offer **Retry**.
-- [ ] Add a sidebar **Favorites** filter that preserves view, folder and other filters. Show a removable chip. Offer **Search entire library** when a nested scope has no favorites.
-- [ ] When removing an item inside Favorites, reconcile counts and refill the visible page. Preserve preview focus by path if possible. If the last result disappears, show an empty state with **Clear favorites filter**.
+- [x] Add a heart toggle to cards and preview plus explicit **Add to favorites** and **Remove from favorites** bulk actions. Keep favorite state synchronized across visible instances.
+- [x] Serialize rapid changes per item or disable the toggle while pending. On failure, restore the last confirmed state, retain failed selections and offer **Retry**.
+- [x] Add a sidebar **Favorites** filter that preserves view, folder and other filters. Show a removable chip. Offer **Search entire library** when a nested scope has no favorites.
+- [x] When removing an item inside Favorites, reconcile counts and refill the visible page. Preserve preview focus by path if possible. If the last result disappears, show an empty state with **Clear favorites filter**.
 
 **Acceptance** — Favorite an image and video, restart the server and find both through the filter. A rejected mixed batch leaves every item unchanged. Replacing a file at the same path cannot transfer a favorite to unrelated media. Switching roots cannot reveal another library's favorites.
 
@@ -407,6 +407,10 @@ First navigation and repeat navigation in a fresh browser context on each build,
 | eae556f | 84              | 34     | 68        | 21     |
 
 Neither page made per-card details requests. The JavaScript heap measured 3.26 MiB before comparison and 3.43 MiB sampled after loading two 4096×3072 JPEGs. This excludes decoded pixel buffers and GPU memory. Physical devices, non-Chromium browsers and sustained memory use still need coverage.
+
+### P0 verification after B2
+
+The production browser suite passed on `f0ffe01` at desktop and emulated mobile sizes. Checks included all first-release workflows, four-image review, before/after controls, slideshow pagination and pause, masonry resizing, settings persistence and scroll restoration. A 120-item favorites write with an injected second-batch failure retained the 20 unconfirmed selections. Retrying produced 120 matches. The final Bun suite includes 25 tests, covering failed migration recovery and favorites URL round trips.
 
 ## Decision log
 

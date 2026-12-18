@@ -22,3 +22,14 @@ test("round-trips nested folder names without collapsing distinct paths", () => 
   expect(galleryHref({ ...state, folder: state.folder.toLowerCase() })).not.toBe(href);
   expect(isFolderRoute("/folders-backup/Reference")).toBe(false);
 });
+
+test("favorites preserve scoped view, prompt and facet choices in gallery links", () => {
+  const link = new URL(
+    "http://localhost/folders/a%20b?view=walk&favorite=1&type=image&q=castle&model=A&model=B",
+  );
+  const state = readGalleryLocation(link);
+  expect(state.filters.favorite).toBe(true);
+  expect(readGalleryLocation(new URL(galleryHref(state), link))).toEqual(state);
+  state.filters.favorite = false;
+  expect(galleryHref(state)).toBe("/folders/a%20b?view=walk&type=image&q=castle&model=A&model=B");
+});

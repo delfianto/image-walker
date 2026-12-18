@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { test, expect } from "bun:test";
 import { mkdtemp, mkdir, rm, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -72,6 +73,31 @@ test("favorites survive restarts, paginate after filtering and isolate changed f
       while ((await reopened.indexStatus()).running) await Bun.sleep(10);
     }
   } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a blocked favorites migration leaves existing records intact and can be retried", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "iw-upgrade-"));
+  const storage = join(dir, "data");
+  const root = join(dir, "media");
+  await mkdir(root);
+  await mkdir(storage);
+  const db = new Database(join(storage, "library.sqlite"), { create: true });
+  try {
+    // A conflicting legacy index forces SQLite to reject CREATE TABLE favorites.
+    db.exec(`CREATE TABLE media(path TEXT PRIMARY KEY,name TEXT,folder TEXT,kind TEXT,modified REAL,bytes INTEGER,seen INTEGER,file_version TEXT);
+   INSERT INTO media VALUES('one.jpg','one.jpg','','image',1,2,3,'v');
+   CREATE INDEX favorites ON media(path)`);
+    await expect(openLibrary(root, storage)).rejects.toThrow();
+    expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 0 });
+    expect(db.query("SELECT path FROM media").all()).toEqual([{ path: "one.jpg" }]);
+    db.exec("DROP INDEX favorites");
+    await openLibrary(root, storage);
+    expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 1 });
+    expect(db.query("SELECT path FROM media").all()).toEqual([{ path: "one.jpg" }]);
+  } finally {
+    db.close();
     await rm(dir, { recursive: true, force: true });
   }
 });
