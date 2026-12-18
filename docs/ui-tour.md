@@ -247,3 +247,14 @@ to edit and update it. Optional local history keeps the last 20 submissions.
 version, falling back to name and version. Search or filter by kind. **Details**
 shows common samplers, LoRAs and any available trigger words. Album associations
 are counted separately. Select the item count for the matching gallery.
+
+## 15. Reuse a prompt
+
+In generation details, choose **Save prompt**. Review the selected text and
+sampling passes and add a title, notes or comma-separated tags. Workflow
+copies are optional. The original editable workflow is saved separately from
+the API graph. Snapshots including a workflow are limited to 5 MiB.
+
+Use **Prompts** to search shared snapshots, filter by tag, copy settings, edit
+notes or delete entries. Open source is available while the indexed revision
+still matches. Saved text and explicitly copied workflows survive replacement.

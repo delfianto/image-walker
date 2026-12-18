@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { Check, ChevronDown, Copy, Download, FileJson, PanelRight } from "@lucide/vue";
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { mediaUrl, type MediaDetails, type MediaItem } from "../../shared/library";
+import { mediaUrl, type MediaDetails, type GalleryItem as MediaItem } from "../../shared/library";
+import { settingsText } from "../settings";
+import { useWorkspace } from "../workspace";
 import GenerationModelName from "./GenerationModelName.vue";
 import PromptText from "./PromptText.vue";
 
+const { open } = useWorkspace();
 const props = defineProps<{ item: MediaItem }>();
 const details = ref<MediaDetails | null>(null);
 const loading = ref(true);
@@ -124,25 +127,7 @@ const settingsCopied = ref(false);
 async function copySettings() {
   const g = generation.value;
   if (!g) return;
-  const text = [
-    g.source,
-    ...(g.multipleOutputs ? ["Multiple outputs, branch may be ambiguous"] : []),
-    ...g.positive.map((v) => "Prompt: " + v),
-    ...g.textInputs.map((v) => "Text input: " + v),
-    ...g.negative.map((v) => "Negative prompt: " + v),
-    ...g.models.map((m) =>
-      [
-        m.kind + ": " + m.name,
-        m.version && "Version: " + m.version,
-        m.hash && "Hash: " + m.hash,
-        m.strength && "Strength: " + m.strength,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    ),
-    ...g.passes.flatMap((p) => [p.label, ...p.settings.map((s) => s.label + ": " + s.value)]),
-    ...g.extraSettings.map((s) => s.label + ": " + s.value),
-  ].join("\n");
+  const text = settingsText(g);
   try {
     await navigator.clipboard.writeText(text);
     settingsCopied.value = true;
@@ -300,6 +285,7 @@ onUnmounted(() => {
             </div>
           </div>
 
+          <button class="btn btn-sm" @click="open('Prompts', [item])">Save prompt</button>
           <button class="btn btn-sm" @click="copySettings">
             {{ settingsCopied ? "Settings copied" : "Copy generation settings" }}
           </button>

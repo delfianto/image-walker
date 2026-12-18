@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 10/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 3/5** · **P2 — 0/6**
+**Overall — 11/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 4/5** · **P2 — 0/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -24,7 +24,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Done    | workspace.test.ts, Chromium 1280/320, 26 tests                                                                                                                               |
 | [x]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Done    | search.test.ts and production saved search with 20-digit seed, 27 tests                                                                                                      |
 | [x]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Done    | Chromium model gallery counts and sampler statistics, two distinct Oak hashes                                                                                                |
-| [ ]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Planned | —                                                                                                                                                                            |
+| [x]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Done    | Mobile prompt save and reopen, workflow byte equality after replacement, exact seed                                                                                          |
 | [ ]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Planned | —                                                                                                                                                                            |
 | [ ]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Planned | —                                                                                                                                                                            |
 | [ ]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Planned | —                                                                                                                                                                            |
@@ -242,12 +242,12 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 
 ### C4 Prompt library
 
-- [ ] Add **Save prompt** to generation details. Preview the fields to save and allow a title, notes and tags. Let the user choose among multiple prompts or passes without merging unrelated outputs.
-- [ ] Store a versioned snapshot of selected positive and negative prompts, model references, LoRA strengths, sampling parameters, exact seeds and a source reference. Keep subsequent note edits independent of source metadata.
-- [ ] Distinguish a linked reference from an explicitly saved workflow copy. Show availability before saving. Bound snapshot size and retain original workflow bytes separately from an API graph. Never describe a reconstructed graph as the original.
-- [ ] Provide a searchable prompt list, tag filters, reference thumbnails and **Open source**. If a source disappears or changes, show the saved text and a clear unavailable-source message.
-- [ ] Reuse A3 copy formatting. Offer **Copy prompt**, **Copy generation settings** and **Download workflow** when available. Include prompt snapshots and explicitly saved files in backup documentation.
-- [ ] Explain that saved entries are shared within the server library. Allow deletion of saved entries without changing media or other entries. Render prompts and notes as untrusted text.
+- [x] Add **Save prompt** to generation details. Preview the fields to save and allow a title, notes and tags. Let the user choose among multiple prompts or passes without merging unrelated outputs.
+- [x] Store a versioned snapshot of selected positive and negative prompts, model references, LoRA strengths, sampling parameters, exact seeds and a source reference. Keep subsequent note edits independent of source metadata.
+- [x] Distinguish a linked reference from an explicitly saved workflow copy. Show availability before saving. Bound snapshot size and retain original workflow bytes separately from an API graph. Never describe a reconstructed graph as the original.
+- [x] Provide a searchable prompt list, tag filters, reference thumbnails and **Open source**. If a source disappears or changes, show the saved text and a clear unavailable-source message.
+- [x] Reuse A3 copy formatting. Offer **Copy prompt**, **Copy generation settings** and **Download workflow** when available. Include prompt snapshots and explicitly saved files in backup documentation.
+- [x] Explain that saved entries are shared within the server library. Allow deletion of saved entries without changing media or other entries. Render prompts and notes as untrusted text.
 
 **Acceptance** — Save a prompt containing Unicode, multiline text and a large seed. After replacing its source, confirm the saved text remains identical, an explicitly saved workflow downloads byte-for-byte and no replacement file is silently linked.
 

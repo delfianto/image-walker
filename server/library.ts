@@ -113,7 +113,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
     if (!db.query<{ user_version: number }, []>("PRAGMA user_version").get()!.user_version)
       db.exec("PRAGMA user_version=1");
   }).immediate();
-  const workspace = openWorkspace(db, libraryId, revision, ensureCurrent);
+  const workspace = openWorkspace(db, libraryId, revision, ensureCurrent, original);
   const generationIndex = openGenerationIndex(db);
 
   const rootRecord = db.query<{ root: string }, []>("SELECT root FROM library_root");

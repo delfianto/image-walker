@@ -4,6 +4,7 @@ import { X } from "@lucide/vue";
 import { useWorkspace } from "../workspace";
 import AdvancedSearch from "./AdvancedSearch.vue";
 import ModelExplorer from "./ModelExplorer.vue";
+import PromptLibrary from "./PromptLibrary.vue";
 import Organizer from "./Organizer.vue";
 const { panel, error, busy } = useWorkspace();
 const dialog = ref<HTMLDialogElement>();
@@ -28,6 +29,7 @@ watch(
     <fieldset :disabled="busy" :aria-busy="busy">
       <AdvancedSearch v-if="panel === 'Advanced search'" />
       <ModelExplorer v-if="panel === 'Models'" />
+      <PromptLibrary v-if="panel === 'Prompts'" />
       <Organizer v-if="panel === 'Organize'" />
     </fieldset>
   </dialog>

@@ -10,6 +10,7 @@ export function provideWorkspace(
   route: Ref<Location>,
   navigate: (folder: string, view?: LibraryView, filters?: MediaFilters) => void,
   refresh: () => void,
+  source: (item: GalleryItem) => void,
 ) {
   const panel = ref("");
   const targets = ref<GalleryItem[]>([]);
@@ -51,7 +52,7 @@ export function provideWorkspace(
     panel.value = "";
     navigate(folder, view, filters);
   }
-  const context = { id, route, panel, targets, error, busy, open, api, run, show, refresh };
+  const context = { source, id, route, panel, targets, error, busy, open, api, run, show, refresh };
   provide(key, context);
   return context;
 }

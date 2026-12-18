@@ -6,6 +6,7 @@ import {
   Folders,
   Images,
   Heart,
+  BookOpen,
   Boxes,
   Search,
   Tags,
@@ -138,7 +139,10 @@ const breadcrumbs = computed(() => {
   return parts.map((name, index) => ({ name, path: parts.slice(0, index + 1).join("/") }));
 });
 const above = computed(() => breadcrumbs.value.at(-2)?.path ?? "");
-const preview = computed(() => media.value[previewIndex.value] ?? null);
+const sourceItem = ref<MediaItem | null>(null);
+const preview = computed(() =>
+  previewIndex.value === -2 ? sourceItem.value : (media.value[previewIndex.value] ?? null),
+);
 const nearby = computed(() => {
   if (previewIndex.value < 0) return [];
   const start = Math.max(0, Math.min(previewIndex.value - 2, media.value.length - 5));
@@ -193,10 +197,20 @@ function followFolder(
   navigate(folder, view, filters);
 }
 
-const { open, panel, api } = provideWorkspace(libraryId, route, navigate, () => {
-  if (preview.value) refreshAfterPreview = true;
-  else void loadFolder();
-});
+const { open, panel, api } = provideWorkspace(
+  libraryId,
+  route,
+  navigate,
+  () => {
+    if (preview.value) refreshAfterPreview = true;
+    else void loadFolder();
+  },
+  (item) => {
+    panel.value = "";
+    sourceItem.value = item;
+    previewIndex.value = -2;
+  },
+);
 const groupNames = ref<Record<string, string>>({});
 watch(
   [route, libraryId, panel],
@@ -538,6 +552,9 @@ watch(
         <button aria-label="Models" title="Models" @click="open('Models')">
           <Boxes :size="17" /><span class="view-label">Models</span>
         </button>
+        <button aria-label="Prompts" title="Prompts" @click="open('Prompts')">
+          <BookOpen :size="17" /><span class="view-label">Prompts</span>
+        </button>
       </div>
 
       <nav v-if="rootFolders.length" class="folder-nav" aria-label="Library folders">
@@ -851,11 +868,13 @@ watch(
     :pins="pins"
     :advance="advanceSlide"
     @pin="pin"
-    :nearby="nearby"
-    :position="previewIndex + 1"
-    :total="total"
+    :nearby="previewIndex === -2 ? [] : nearby"
+    :position="previewIndex === -2 ? 1 : previewIndex + 1"
+    :total="previewIndex === -2 ? 1 : total"
     :previous="previewIndex > 0"
-    :next="previewIndex + 1 < media.length || (Boolean(next) && !loadingMore)"
+    :next="
+      previewIndex !== -2 && (previewIndex + 1 < media.length || (Boolean(next) && !loadingMore))
+    "
     @close="previewIndex = -1"
     @step="stepPreview"
     @select="openPreview"

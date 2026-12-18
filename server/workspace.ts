@@ -1,5 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { Group, MediaItem } from "../shared/library";
+import { promptStore } from "./prompts";
+import { favoriteMatch, ratingValue } from "./generation-index";
 import { models } from "./explore";
 import { LibraryError } from "./library";
 
@@ -21,6 +23,7 @@ export function openWorkspace(
   libraryId: () => string,
   revision: (v: string) => string,
   ensure: () => Promise<void>,
+  original: (path: string) => Promise<{ file: string; item: MediaItem }>,
 ) {
   db.transaction(() =>
     db.exec(`
@@ -49,6 +52,14 @@ export function openWorkspace(
       throw new LibraryError("File changed. Refresh and select again.", 409);
     return { path: item.path, version: row.version };
   }
+  const lookup = db.query<MediaItem & { favorite: number; rating: number }, [string, string]>(
+    `SELECT path,name,folder,kind,modified,bytes,${favoriteMatch} AS favorite,${ratingValue} AS rating FROM media WHERE path=? AND file_version=?`,
+  );
+  function resolve(path: string, version: string) {
+    const item = lookup.get(path, version);
+    return item ? { ...item, revision: revision(version), favorite: !!item.favorite } : null;
+  }
+  const prompts = promptStore(db, checked, original, resolve);
   const change = db.transaction((id: string, input: Record<string, unknown>) => {
     const { action, kind, items } = input;
     if (action === "searches")
@@ -158,6 +169,13 @@ export function openWorkspace(
     await ensure();
     const id = libraryId();
     if (input.libraryId !== id) throw new LibraryError("Library changed. Reload this page.", 409);
+    if (
+      typeof input.action === "string" &&
+      ["listPrompts", "readPrompt", "savePrompt", "deletePrompt", "editPrompt"].includes(
+        input.action,
+      )
+    )
+      return prompts(id, input);
     if (input.action === "models") return models(db, input);
     return change.immediate(id, input);
   };

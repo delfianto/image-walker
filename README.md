@@ -88,3 +88,7 @@ records are retained, and new files never inherit favorites by name alone.
 Use the selection circle to favorite a group or compare two to four images. Pin images
 in the preview to compare across folders. Zoom, pan and copy generation
 settings without leaving the preview. [See the viewing and comparison controls](docs/ui-tour.md#9-inspect-and-compare-images).
+
+The same database backup includes ratings, tags, collections, saved searches,
+prompt snapshots and explicitly saved workflow copies. All are shared by
+clients of this library. Treat backups as private media data.
