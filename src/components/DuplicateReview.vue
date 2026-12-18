@@ -64,7 +64,7 @@ onUnmounted(() => {
       <strong>{{ group.type }} · {{ group.count }} files</strong>
       <div class="tool-row" v-for="item in group.items" :key="item.path">
         <img :src="mediaUrl('thumbnail', item)" alt="" loading="lazy" />
-        <button class="btn btn-xs" @click="source(item)">{{ item.path }}</button>
+        <button class="record-link" @click="source(item)">{{ item.path }}</button>
         {{ item.width ? item.width + " × " + item.height : "Unknown size" }} ·
         {{ item.bytes.toLocaleString() }} bytes
       </div>

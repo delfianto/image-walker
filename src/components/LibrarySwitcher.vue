@@ -77,7 +77,11 @@ async function search() {
   >
     <header>
       <h2>Libraries</h2>
-      <button class="btn btn-ghost btn-sm" aria-label="Close libraries" @click="dialog?.close()">
+      <button
+        class="btn btn-ghost btn-square btn-sm"
+        aria-label="Close libraries"
+        @click="dialog?.close()"
+      >
         <X :size="18" />
       </button>
     </header>
@@ -100,7 +104,7 @@ async function search() {
         v-model="query"
         placeholder="Prompt words (optional)"
         maxlength="240"
-      /><button class="btn btn-sm" :disabled="loading">Search all</button>
+      /><button class="btn btn-sm btn-primary" :disabled="loading">Search all</button>
     </form>
     <p role="alert" v-if="failed.length">
       Unavailable · {{ failed.join(", ") }}. Search again to retry.

@@ -135,6 +135,6 @@ function filter(key: Group["kind"] | "rating", value: string, all = false) {
       <button class="btn btn-sm" @click="apply('remove', g.id)">Remove from {{ g.kind }}</button>
     </template>
     <button class="btn btn-xs btn-ghost" @click="manage('rename', g)">Rename</button>
-    <button class="btn btn-xs btn-ghost" @click="manage('delete', g)">Delete</button>
+    <button class="btn btn-xs btn-ghost text-error" @click="manage('delete', g)">Delete</button>
   </div>
 </template>

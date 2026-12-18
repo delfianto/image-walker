@@ -158,7 +158,7 @@ function remove() {
         <button class="btn btn-sm" v-if="snapshot.workflow" @click="download(snapshot.workflow)">
           Download workflow
         </button>
-        <button class="btn btn-sm" @click="remove">Delete entry</button>
+        <button class="btn btn-ghost btn-sm text-error" @click="remove">Delete entry</button>
         <button
           class="btn btn-sm"
           @click="
@@ -181,7 +181,7 @@ function remove() {
         v-model="q"
         aria-label="Search saved prompts"
       /><input placeholder="Tag" v-model="tag" aria-label="Filter by tag" /><button
-        class="btn btn-sm"
+        class="btn btn-sm btn-primary"
       >
         Search
       </button>
@@ -191,7 +191,7 @@ function remove() {
     </p>
     <div v-for="entry in rows.slice(0, 20)" :key="entry.id" class="tool-row record">
       <img v-if="entry.item" :src="mediaUrl('thumbnail', entry.item)" alt="" loading="lazy" />
-      <button class="btn btn-sm" @click="read(entry)">{{ entry.title }}</button>
+      <button class="record-link" @click="read(entry)">{{ entry.title }}</button>
       {{ JSON.parse(entry.tags).join(" · ") }} {{ entry.copied ? " · Workflow saved" : "" }}
     </div>
     <div class="tool-row">
@@ -210,6 +210,7 @@ pre {
   overflow-wrap: anywhere;
   max-height: 38dvh;
   overflow: auto;
+  border: 1px solid var(--line);
   padding: 0.65rem;
   background: var(--color-base-100);
   border-radius: 0.6rem;

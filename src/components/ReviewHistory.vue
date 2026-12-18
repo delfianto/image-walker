@@ -40,7 +40,7 @@ onMounted(() =>
   <p v-if="!items.length">No recent previews. Enable history and open an image or video.</p>
   <div v-for="item in items" :key="item.path" class="tool-row record">
     <img :src="mediaUrl('thumbnail', item)" alt="" loading="lazy" /><button
-      class="btn btn-sm"
+      class="record-link"
       @click="source(item)"
     >
       {{ item.path }}

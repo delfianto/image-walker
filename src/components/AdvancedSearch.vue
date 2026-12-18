@@ -130,12 +130,12 @@ function open(search: Search) {
   </div>
   <p>Saved searches are shared. Update uses the current expression and folder.</p>
   <div v-for="s in searches" :key="s.id" class="tool-row record">
-    <button class="btn btn-sm" @click="open(s)">{{ s.name }}</button
+    <button class="record-link" @click="open(s)">{{ s.name }}</button
     >{{ s.smart ? "Smart collection" : "Search" }}
-    <button class="btn btn-xs" @click="save(!!s.smart, s, true)">Rename</button
-    ><button class="btn btn-xs" @click="save(!!s.smart, s)">Update</button>
+    <button class="btn btn-ghost btn-xs" @click="save(!!s.smart, s, true)">Rename</button
+    ><button class="btn btn-ghost btn-xs" @click="save(!!s.smart, s)">Update</button>
     <button
-      class="btn btn-xs"
+      class="btn btn-ghost btn-xs text-error"
       @click="
         run(async () => {
           await api('removeSearch', { key: s.id });

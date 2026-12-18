@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { Check, ChevronDown, Copy, Download, FileJson, PanelRight } from "@lucide/vue";
+import {
+  BookmarkPlus,
+  Send,
+  ClipboardCopy,
+  Check,
+  ChevronDown,
+  Copy,
+  Download,
+  FileJson,
+  PanelRight,
+} from "@lucide/vue";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { mediaUrl, type MediaDetails, type GalleryItem as MediaItem } from "../../shared/library";
 import { settingsText } from "../settings";
@@ -310,17 +320,30 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <template v-if="details?.comfy && generation.workflow">
-            <button class="btn btn-sm" @click="handoff" :disabled="sending">
+          <div class="detail-actions">
+            <button class="btn btn-ghost btn-xs" type="button" @click="open('Prompts', [item])">
+              <BookmarkPlus :size="14" aria-hidden="true" /> Save prompt
+            </button>
+            <button class="btn btn-ghost btn-xs" type="button" @click="copySettings">
+              <Check v-if="settingsCopied" :size="14" aria-hidden="true" />
+              <ClipboardCopy v-else :size="14" aria-hidden="true" />
+              {{ settingsCopied ? "Settings copied" : "Copy generation settings" }}
+            </button>
+            <button
+              v-if="details?.comfy && generation.workflow"
+              class="btn btn-ghost btn-xs"
+              type="button"
+              @click="handoff"
+              :disabled="sending"
+            >
+              <Send :size="14" aria-hidden="true" />
               {{ sending ? "Sending workflow…" : "Send to ComfyUI" }}
             </button>
+          </div>
+          <template v-if="details?.comfy && generation.workflow">
             <p class="detail-message">Editable JSON to {{ details.comfy }}. Saves a file only.</p>
-            <p role="status">{{ transferMessage }}</p></template
-          >
-          <button class="btn btn-sm" @click="open('Prompts', [item])">Save prompt</button>
-          <button class="btn btn-sm" @click="copySettings">
-            {{ settingsCopied ? "Settings copied" : "Copy generation settings" }}
-          </button>
+            <p class="detail-message" role="status">{{ transferMessage }}</p>
+          </template>
           <label v-if="fallback"
             >Clipboard unavailable. Select and copy below.<textarea
               readonly

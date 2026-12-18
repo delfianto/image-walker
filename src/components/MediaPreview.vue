@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
   Pin,
+  ScanSearch,
+  Tags,
   Maximize,
   Minimize,
   ChevronLeft,
@@ -232,7 +234,7 @@ function onKeys(event: KeyboardEvent) {
             open('Find similar', [item]);
           "
         >
-          Find similar
+          <ScanSearch :size="14" aria-hidden="true" /> Find similar
         </button>
         <span role="status">{{ status }}</span>
         <button
@@ -242,7 +244,8 @@ function onKeys(event: KeyboardEvent) {
             open('Organize', [item]);
           "
         >
-          Organize {{ item.rating ? item.rating + " ★" : "" }}
+          <Tags :size="14" aria-hidden="true" /> Organize
+          {{ item.rating ? item.rating + " ★" : "" }}
         </button>
       </div>
       <FavoriteError />

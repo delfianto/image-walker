@@ -228,10 +228,6 @@ const sides = ["a", "b"] as const;
 }
 .pair-select select {
   width: 100%;
-  border: 1px solid var(--line);
-  padding: 0.35rem;
-  border-radius: 0.4rem;
-  background: var(--surface);
 }
 .thumbnail {
   position: relative;
@@ -258,21 +254,14 @@ const sides = ["a", "b"] as const;
   }
 }
 .comparison {
-  margin: auto;
   width: min(96vw, 95rem);
   height: 95dvh;
   max-width: none;
   max-height: none;
-  background: var(--surface);
-  color: var(--color-base-content);
   padding: 1rem;
-  border-radius: 1rem;
   overflow: auto;
   font-size: 0.85rem;
   overscroll-behavior: contain;
-}
-.comparison::backdrop {
-  background: var(--scrim);
 }
 header,
 .switch {
@@ -297,9 +286,6 @@ section strong,
 .switch button {
   max-width: 47%;
   display: block;
-}
-.switch [aria-pressed="true"] {
-  background: var(--accent-surface);
 }
 .panes,
 .difference {

@@ -61,7 +61,7 @@ onUnmounted(() => {
     </p>
     <div class="record tool-row" v-for="{ item, score } in result.matches" :key="item.path">
       <img :src="mediaUrl('thumbnail', item)" alt="" /><button
-        class="btn btn-sm"
+        class="record-link"
         @click="source(item)"
       >
         {{ item.path }}

@@ -68,6 +68,10 @@
 :root {
   font-family: "Inter Variable", system-ui, sans-serif;
   --sidebar-width: 13rem;
+  /* Shared daisyUI geometry and flat surfaces for both Walker themes. */
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
   --video-mark-bg: #101621cf;
   --video-mark-ink: #fff;
 }
@@ -84,6 +88,33 @@ button {
 button:disabled {
   cursor: default;
 }
+/* Secondary controls use the same surface and edge as the gallery toolbar. */
+.btn:where(:not(.btn-ghost, .btn-primary, .btn-circle, :disabled)) {
+  --btn-bg: var(--surface);
+  --btn-border: var(--line);
+  box-shadow: var(--card-shadow);
+}
+@media (hover: hover) {
+  .btn:where(:not(.btn-primary, .btn-circle, :disabled)):hover {
+    --btn-bg: var(--surface-hover);
+    color: var(--color-primary);
+  }
+  .btn:where(:not(.btn-ghost, .btn-primary, .btn-circle, :disabled)):hover {
+    --btn-border: var(--line-strong);
+  }
+}
+.btn.text-error:not(:disabled) {
+  color: var(--color-error);
+}
+.btn:is([aria-pressed="true"], [aria-current="page"]) {
+  --btn-bg: var(--accent-surface);
+  --btn-border: var(--accent-line);
+  color: var(--color-primary);
+}
+input:is([type="checkbox"], [type="range"]) {
+  accent-color: var(--color-primary);
+}
+:is(input, select, textarea, summary):focus-visible,
 button:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--color-primary);
@@ -543,16 +574,20 @@ h1 {
 .folder-count {
   font-size: 0.72rem;
 }
-.folder-info {
-  width: min(28rem, calc(100% - 2rem));
+dialog {
   margin: auto;
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
-  background: var(--color-base-200);
-  padding: 1.3rem;
+  border-radius: var(--radius-box);
+  background: var(--surface);
+  color: var(--color-base-content);
+  box-shadow: var(--panel-shadow);
 }
-.folder-info::backdrop {
+dialog::backdrop {
   background: var(--scrim);
+}
+.folder-info {
+  width: min(28rem, calc(100% - 2rem));
+  padding: 1.3rem;
 }
 .folder-info h2 {
   font-size: 1.1rem;
@@ -580,16 +615,8 @@ h1 {
   width: min(94rem, calc(100% - 2rem));
   max-width: none;
   max-height: calc(100dvh - 2rem);
-  margin: auto;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 0.9rem;
-  background: var(--color-base-200);
-  box-shadow: var(--panel-shadow);
-}
-.preview-dialog::backdrop {
-  background: var(--scrim);
 }
 .preview {
   display: flex;
@@ -724,6 +751,7 @@ h1 {
 }
 .detail-section-heading {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 0.5rem;
@@ -748,12 +776,28 @@ h1 {
   align-items: center;
   gap: 0.35rem;
 }
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+}
+:where(.detail-actions, .preview-organize) .btn:not(:disabled, :hover),
+.prompt-copy,
+.detail-raw-toggle {
+  color: var(--ink-muted);
+}
+.detail-actions .btn {
+  gap: 0.3rem;
+  min-height: 1.85rem;
+  height: auto;
+  padding: 0.3rem 0.45rem;
+}
 .detail-raw-toggle {
   height: auto;
   min-height: 0;
-  gap: 0.25rem;
   padding: 0.2rem 0.42rem;
-  color: var(--ink-muted);
   font-size: 0.7rem;
   font-weight: 560;
 }
@@ -811,10 +855,6 @@ h1 {
 }
 .prompt-heading .prompt-copy {
   margin-left: auto;
-  color: var(--ink-muted);
-}
-.prompt-copy:hover {
-  color: var(--color-primary);
 }
 .prompt-body {
   white-space: pre-wrap;
@@ -1109,16 +1149,7 @@ h1 {
   color: var(--color-primary);
 }
 .generation-toolbar .filter-trigger {
-  --btn-bg: var(--surface);
-  --btn-border: var(--line);
   min-height: 2.12rem;
-  border-width: 1px;
-  box-shadow: var(--card-shadow);
-}
-.generation-toolbar .filter-trigger:hover {
-  --btn-bg: var(--surface-hover);
-  --btn-border: var(--line-strong);
-  color: var(--color-primary);
 }
 .media-type-toggle {
   display: inline-flex;
@@ -1179,16 +1210,8 @@ h1 {
   width: min(31rem, calc(100% - 1.25rem));
   height: min(33rem, calc(100dvh - 1.25rem));
   max-height: none;
-  margin: auto;
   padding: 0;
   overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  background: var(--color-base-200);
-  box-shadow: var(--panel-shadow);
-}
-.facet-dialog::backdrop {
-  background: var(--scrim);
 }
 .facet-content {
   display: grid;
@@ -1373,6 +1396,10 @@ h1 {
   }
 }
 .favorite-error {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  flex-wrap: wrap;
   position: sticky;
   top: 0.5rem;
   z-index: 6;
@@ -1423,10 +1450,6 @@ h1 {
   padding: 0.3rem 0.75rem;
   text-align: center;
   font-size: 0.8rem;
-}
-.preview button[aria-pressed="true"] {
-  color: var(--color-primary);
-  background: var(--accent-surface);
 }
 @media (max-width: 520px) {
   .preview > header {
@@ -1539,28 +1562,15 @@ h1 {
   gap: 0.5rem;
   padding: 0.25rem 0.5rem;
 }
-.slide-controls select {
-  background: var(--surface);
-  padding: 0.3rem;
-  border-radius: 0.5rem;
-}
 .workspace {
   width: min(48rem, 96vw);
   max-width: 96vw;
   max-height: 90dvh;
   padding: 0 1.1rem 1.2rem;
-  margin: auto;
-  background: var(--surface);
-  color: var(--color-base-content);
-  border-radius: 1rem;
-  box-shadow: var(--panel-shadow);
   font-size: 0.87rem;
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
-}
-.workspace::backdrop {
-  background: var(--scrim);
 }
 .workspace header,
 .tool-row {
@@ -1578,12 +1588,13 @@ h1 {
   padding-block: 0.9rem;
 }
 .workspace h2 {
-  font-size: 1.2rem;
+  letter-spacing: -0.025em;
+  font-size: 1.1rem;
   font-weight: 650;
 }
 .workspace h3 {
   font-weight: 630;
-  margin-top: 1.15rem;
+  margin-top: 0.5rem;
 }
 .workspace fieldset {
   min-width: 0;
@@ -1591,10 +1602,14 @@ h1 {
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
-.workspace :is(input:not([type="checkbox"]), select, textarea) {
-  border: 1px solid var(--line-strong);
-  border-radius: 0.5rem;
-  padding: 0.48rem;
+.workspace input:not([type="checkbox"]),
+dialog select,
+dialog textarea {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  padding: 0.38rem 0.55rem;
+  min-height: 2rem;
+  font-size: 0.82rem;
   background: var(--color-base-100);
   max-width: 100%;
   min-width: 0;
@@ -1603,15 +1618,52 @@ h1 {
   flex: 1;
   min-width: min(10rem, 100%);
 }
-.workspace .btn {
+.workspace .btn:not(.btn-square) {
+  min-height: var(--size);
   height: auto;
   white-space: normal;
   max-width: 100%;
-  padding-block: 0.4rem;
+  padding-block: 0.3rem;
 }
-.workspace [aria-pressed="true"] {
-  background: var(--accent-surface);
+.workspace fieldset > .btn {
+  justify-self: start;
+}
+.workspace fieldset > label:has(> :is(select, input:not([type="checkbox"]))) {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+.workspace label :is(select, input) {
+  font-weight: 400;
+}
+dialog textarea {
+  display: block;
+  width: 100%;
+  min-height: 5rem;
+  resize: vertical;
+}
+.workspace :is(.link, .record-link) {
   color: var(--color-primary);
+  font-weight: 550;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.workspace :is(.link, .record-link):hover {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.workspace .record-link {
+  min-height: 2rem;
+  max-width: 100%;
+}
+.workspace article.record {
+  display: grid;
+  gap: 0.5rem;
+}
+.workspace .tool-row:empty,
+.workspace p:empty {
+  display: none;
 }
 .workspace [role="alert"] {
   color: var(--color-error);
@@ -1621,6 +1673,8 @@ h1 {
   padding: 0.6rem;
 }
 .workspace p {
+  font-size: 0.82rem;
+  line-height: 1.55;
   color: var(--ink-muted);
 }
 .record {
