@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 13/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 5/5** · **P2 — 1/6**
+**Overall — 14/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 5/5** · **P2 — 2/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,7 +27,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Done    | Mobile prompt save and reopen, workflow byte equality after replacement, exact seed                                                                                          |
 | [x]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Done    | Chromium keyboard review, history opt-in, clear and text-entry checks                                                                                                        |
 | [x]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Done    | Seven transformation fixtures, comparison and persistent dismissal after restart                                                                                             |
-| [ ]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Planned | —                                                                                                                                                                            |
+| [x]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Done    | Local CPU benchmark, opt-in and disabled states, source exclusion and index removal                                                                                          |
 | [ ]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Planned | —                                                                                                                                                                            |
 | [ ]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Planned | —                                                                                                                                                                            |
 | [ ]  | D5  | [ComfyUI handoff](#d5-comfyui-handoff)                                             | P2       | C4                           | L      | Planned | —                                                                                                                                                                            |
@@ -286,10 +286,10 @@ Treat each item as a separate project. Start with a small feasibility test and r
 
 ### D2 Visual similarity
 
-- [ ] Benchmark an optional local embedding model on a representative image set. Document model license, installation source, download size, memory use, index size and CPU-only performance before selecting it.
-- [ ] Require explicit opt-in. Run bounded, cancellable background indexing. Key vectors by library, file version, model version and preprocessing version. Offer an action to remove the derived index.
-- [ ] Add **Find similar** to preview. Exclude the source item. Apply folder and active filters before ranking candidates. Use a stable tie-breaker and a separate similarity order without changing ordinary Wall ordering.
-- [ ] Label partial coverage and unavailable results. Provide a way back to the source preview. Avoid transmitting originals, prompts or embeddings to a hosted service.
+- [x] Benchmark an optional local embedding model on a representative image set. Document model license, installation source, download size, memory use, index size and CPU-only performance before selecting it.
+- [x] Require explicit opt-in. Run bounded, cancellable background indexing. Key vectors by library, file version, model version and preprocessing version. Offer an action to remove the derived index.
+- [x] Add **Find similar** to preview. Exclude the source item. Apply folder and active filters before ranking candidates. Use a stable tie-breaker and a separate similarity order without changing ordinary Wall ordering.
+- [x] Label partial coverage and unavailable results. Provide a way back to the source preview. Avoid transmitting originals, prompts or embeddings to a hosted service.
 
 **Acceptance** — With the model installed, similar-image search works offline. A replaced image loses its old vector. A library with indexing disabled retains normal browsing behavior. Report retrieval quality and latency from the benchmark set.
 

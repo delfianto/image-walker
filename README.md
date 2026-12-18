@@ -92,3 +92,26 @@ settings without leaving the preview. [See the viewing and comparison controls](
 The same database backup includes ratings, tags, collections, saved searches,
 prompt snapshots and explicitly saved workflow copies. All are shared by
 clients of this library. Treat backups as private media data.
+
+## Local visual search
+
+Similarity is off by default. Download the [SqueezeNet 1.1 opset 7 model](https://media.githubusercontent.com/media/onnx/models/main/validated/vision/classification/squeezenet/model/squeezenet1.1-7.onnx)
+from the [Apache 2.0 ONNX Model Zoo entry](https://github.com/onnx/models/tree/main/validated/vision/classification/squeezenet).
+Set `IMAGE_WALKER_SQUEEZENET` to the local path and restart. For Docker,
+mount the file read-only. The server checks the 4,956,208-byte model against
+SHA-256 `1eeff551a67ae8d565ca33b572fc4b66e3ef357b0eb2863bb9ff47a918cc4088`.
+It never downloads weights or sends media for inference.
+
+In a preview choose **Find similar**, then **Index images**. Pause, resume or
+remove the derived index from this panel. One CPU worker uses ONNX Runtime Web
+with local WASM and a 224-pixel center crop. Ranking compares normalized
+1,000-dimensional classification outputs by cosine similarity. Scores are
+relative, not probabilities. Each vector uses 4,000 bytes plus database overhead.
+Changing the supported model or preprocessing requires a fresh index.
+
+A local Linux smoke test on 15 gallery screenshots and variants took about
+0.51 seconds including worker startup and polling. The server process peaked
+at about 299 MiB RSS. Two exact copies ranked first, followed by recompression
+and resizing. A related gallery screenshot outranked a center crop. This small
+sample does not measure general retrieval quality. Only the 24 highest-scoring
+matches in the active scope are shown.

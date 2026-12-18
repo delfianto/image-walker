@@ -223,6 +223,16 @@ function onKeys(event: KeyboardEvent) {
         </button>
       </header>
       <div class="preview-organize">
+        <button
+          v-if="item.kind === 'image'"
+          class="btn btn-ghost btn-xs"
+          @click="
+            pause();
+            open('Find similar', [item]);
+          "
+        >
+          Find similar
+        </button>
         <span role="status">{{ status }}</span>
         <button
           class="btn btn-ghost btn-xs"

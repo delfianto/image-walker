@@ -1,3 +1,4 @@
+import { similarityStore } from "./similarity";
 import type { Database } from "bun:sqlite";
 import type { Group, MediaItem } from "../shared/library";
 import { visualJobs } from "./visual";
@@ -60,6 +61,7 @@ export function openWorkspace(
     const item = lookup.get(path, version);
     return item ? { ...item, revision: revision(version), favorite: !!item.favorite } : null;
   }
+  const similarity = similarityStore(db, original, resolve, checked);
   const duplicates = visualJobs(db, original, resolve);
   const prompts = promptStore(db, checked, original, resolve);
   const change = db.transaction((id: string, input: Record<string, unknown>) => {
@@ -189,6 +191,7 @@ export function openWorkspace(
         }
       });
     }
+    if (input.action === "similarity") return similarity(id, input);
     if (input.action === "duplicates") return duplicates(id, input);
     if (input.action === "models") return models(db, input);
     return change.immediate(id, input);

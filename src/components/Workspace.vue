@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SimilarImages from "./SimilarImages.vue";
 import { ref, watch } from "vue";
 import { X } from "@lucide/vue";
 import { useWorkspace } from "../workspace";
@@ -34,6 +35,7 @@ watch(
       <PromptLibrary v-if="panel === 'Prompts'" />
       <ReviewHistory v-if="panel === 'Recently viewed'" />
       <DuplicateReview v-if="panel === 'Duplicates'" />
+      <SimilarImages v-if="panel === 'Find similar'" />
       <Organizer v-if="panel === 'Organize'" />
     </fieldset>
   </dialog>
