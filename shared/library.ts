@@ -1,3 +1,4 @@
+import { facetKinds, rule, token, type Rule } from "./search";
 export type LibraryView = "folders" | "walk" | "wall";
 
 export function readLibraryView(value: string | null): LibraryView {
@@ -97,7 +98,7 @@ export interface MediaDetails {
   generation: GenerationDetails | null;
 }
 
-export const facetKinds = ["model", "lora", "sampler", "workflow", "source"] as const;
+export { facetKinds };
 export type FacetKind = (typeof facetKinds)[number];
 
 export interface Group {
@@ -108,6 +109,7 @@ export interface Group {
   cover: MediaItem | null;
 }
 export type MediaFilters = {
+  rules?: Rule[];
   tag?: string[];
   collection?: string[];
   rating?: string[];
@@ -144,9 +146,20 @@ export function readMediaFilters(query: URLSearchParams): MediaFilters {
     const list = [...new Set(query.getAll(key).filter((v) => v && v.length <= 128))].slice(0, 20);
     if (list.length) extra[key] = list;
   }
+  const rules = query
+    .getAll("where")
+    .slice(0, 20)
+    .flatMap((v) => {
+      try {
+        return [rule(v)];
+      } catch {
+        return [];
+      }
+    });
   const type = query.get("type");
   return {
     ...extra,
+    ...(rules.length ? { rules } : {}),
     ...(query.has("favorite", "1") ? { favorite: true } : {}),
     ...(type === "image" || type === "video" ? { kind: type } : {}),
     prompt: (query.get("q") ?? "").trim().slice(0, 240),
@@ -156,6 +169,7 @@ export function readMediaFilters(query: URLSearchParams): MediaFilters {
 
 export function writeMediaFilters(query: URLSearchParams, filters: MediaFilters) {
   for (const key of groupFilters) for (const v of filters[key] ?? []) query.append(key, v);
+  for (const r of filters.rules ?? []) query.append("where", token(r));
   if (filters.kind) query.set("type", filters.kind);
   if (filters.favorite) query.set("favorite", "1");
   if (filters.prompt) query.set("q", filters.prompt);
@@ -166,6 +180,7 @@ export function writeMediaFilters(query: URLSearchParams, filters: MediaFilters)
 
 export function hasMediaFilters(filters: MediaFilters) {
   return Boolean(
+    filters.rules?.length ||
     groupFilters.some((k) => filters[k]?.length) ||
     filters.favorite ||
     filters.kind ||

@@ -2,6 +2,7 @@
 import { ref, watch } from "vue";
 import { X } from "@lucide/vue";
 import { useWorkspace } from "../workspace";
+import AdvancedSearch from "./AdvancedSearch.vue";
 import Organizer from "./Organizer.vue";
 const { panel, error, busy } = useWorkspace();
 const dialog = ref<HTMLDialogElement>();
@@ -24,6 +25,7 @@ watch(
     </header>
     <p v-if="error" role="alert">{{ error }}</p>
     <fieldset :disabled="busy" :aria-busy="busy">
+      <AdvancedSearch v-if="panel === 'Advanced search'" />
       <Organizer v-if="panel === 'Organize'" />
     </fieldset>
   </dialog>

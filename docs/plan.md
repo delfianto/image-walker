@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 8/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 1/5** · **P2 — 0/6**
+**Overall — 9/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 2/5** · **P2 — 0/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -22,7 +22,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Done    | [d41c5ba](https://github.com/delfianto/image-walker/commit/d41c5ba) Indexed summary test, Chromium display settings, 320 px overflow, resize, 1945 px Back restoration       |
 | [x]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Done    | [f0ffe01](https://github.com/delfianto/image-walker/commit/f0ffe01) Chromium 1280/320, four panes, active pair, slider endpoints, slideshow pause and page boundary          |
 | [x]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Done    | workspace.test.ts, Chromium 1280/320, 26 tests                                                                                                                               |
-| [ ]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Planned | —                                                                                                                                                                            |
+| [x]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Done    | search.test.ts and production saved search with 20-digit seed, 27 tests                                                                                                      |
 | [ ]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Planned | —                                                                                                                                                                            |
 | [ ]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Planned | —                                                                                                                                                                            |
 | [ ]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Planned | —                                                                                                                                                                            |
@@ -219,14 +219,14 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 | `after:2026-01-01 favorite:true`    | Match favorites modified after the displayed date boundary.  |
 | `filename:"castle" sunset`          | Match a filename substring and prompt text together.         |
 
-- [ ] Specify quoted strings, escaping, operators, date boundaries and timezone before implementing the parser. Show the interpreted date boundary in the UI and encode an unambiguous value in shared URLs.
-- [ ] Convert tokens into a typed filter object shared by visual filters and URL parsing. Keep free text in `q`. Reject malformed advanced expressions with a precise correction. Bound token counts and lengths.
-- [ ] Index missing searchable fields in the background. Store seeds as text, numeric values in typed columns and pass identity alongside pass settings. Require matching seed and steps on the same pass when combined. Never mix unrelated save branches.
-- [ ] Compile only known fields and operators to parameterized SQLite predicates. Escape literal filename wildcard characters. Handle missing metadata consistently and surface indexing progress.
-- [ ] Reuse predicates for results, counts and facet options. Keep the current facet's alternative choices available while applying other categories. Reset the cursor on any effective filter change.
-- [ ] Provide keyboard-accessible suggestions from the scoped facet API. Cancel outdated requests. Add explicit **Save search** and **Save as smart collection** actions using a common versioned rule format.
-- [ ] Store the folder, view and normalized filters with each saved search. Re-evaluate smart collections when opened. Do not freeze current result IDs. Offer edit, rename and delete actions. Explain missing folders or unsupported rules.
-- [ ] Keep optional search history browser-local, bounded and clearable. Avoid logging prompts or adding history entries for every keystroke.
+- [x] Specify quoted strings, escaping, operators, date boundaries and timezone before implementing the parser. Show the interpreted date boundary in the UI and encode an unambiguous value in shared URLs.
+- [x] Convert tokens into a typed filter object shared by visual filters and URL parsing. Keep free text in `q`. Reject malformed advanced expressions with a precise correction. Bound token counts and lengths.
+- [x] Index missing searchable fields in the background. Store seeds as text, numeric values in typed columns and pass identity alongside pass settings. Require matching seed and steps on the same pass when combined. Never mix unrelated save branches.
+- [x] Compile only known fields and operators to parameterized SQLite predicates. Escape literal filename wildcard characters. Handle missing metadata consistently and surface indexing progress.
+- [x] Reuse predicates for results, counts and facet options. Keep the current facet's alternative choices available while applying other categories. Reset the cursor on any effective filter change.
+- [x] Provide keyboard-accessible suggestions from the scoped facet API. Cancel outdated requests. Add explicit **Save search** and **Save as smart collection** actions using a common versioned rule format.
+- [x] Store the folder, view and normalized filters with each saved search. Re-evaluate smart collections when opened. Do not freeze current result IDs. Offer edit, rename and delete actions. Explain missing folders or unsupported rules.
+- [x] Keep optional search history browser-local, bounded and clearable. Avoid logging prompts or adding history entries for every keystroke.
 
 **Acceptance** — Each example returns the expected fixture set through the URL and visual controls. Refresh, Back and Forward preserve filters. Verify a multi-page query with repeated facet values and tied modification times. A newly indexed match appears in a saved smart collection without editing its rule.
 

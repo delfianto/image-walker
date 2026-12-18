@@ -219,6 +219,7 @@ function apply() {
     </div>
     <div
       v-if="
+        filters.rules?.length ||
         filters.favorite ||
         filters.prompt ||
         selected.length ||
@@ -229,6 +230,14 @@ function apply() {
       class="applied-filters"
       aria-label="Applied filters"
     >
+      <button
+        class="filter-chip"
+        v-for="(rule, index) in filters.rules"
+        :key="index"
+        @click="emit('change', { ...filters, rules: filters.rules?.filter((_, i) => i !== index) })"
+      >
+        {{ rule.field }} {{ rule.op }} {{ rule.value }} <X :size="13" />
+      </button>
       <template v-for="key in ['rating', 'collection', 'tag'] as const" :key="key">
         <button
           class="filter-chip"

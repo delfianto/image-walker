@@ -23,6 +23,7 @@ export function openWorkspace(
 ) {
   db.transaction(() =>
     db.exec(`
+ CREATE TABLE IF NOT EXISTS searches(library_id TEXT REFERENCES libraries(id),id TEXT PRIMARY KEY,name TEXT,smart INTEGER,href TEXT,version INTEGER);
  CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY,library_id TEXT NOT NULL REFERENCES libraries(id),kind TEXT NOT NULL,name TEXT NOT NULL,normalized TEXT NOT NULL,UNIQUE(library_id,kind,normalized));
  CREATE TABLE IF NOT EXISTS memberships(group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,path TEXT NOT NULL,version TEXT NOT NULL,PRIMARY KEY(group_id,path,version)) WITHOUT ROWID;
  CREATE INDEX IF NOT EXISTS membership_path ON memberships(path,version);
@@ -49,6 +50,23 @@ export function openWorkspace(
   }
   const change = db.transaction((id: string, input: Record<string, unknown>) => {
     const { action, kind, items } = input;
+    if (action === "searches")
+      return db
+        .query("SELECT id,name,smart,href,version FROM searches WHERE library_id=? ORDER BY name")
+        .all(id);
+    if (action === "removeSearch") {
+      db.query("DELETE FROM searches WHERE library_id=? AND id=?").run(id, text(input.key));
+      return {};
+    }
+    if (action === "saveSearch") {
+      const href = text(input.href, 12000);
+      if (!/^\/(?:folders(?:\/[^?]*)?)?(?:\?.*)?$/.test(href)) invalid();
+      const key = input.key ? text(input.key) : crypto.randomUUID();
+      db.query(
+        "INSERT INTO searches VALUES(?,?,?,?,?,1) ON CONFLICT(id) DO UPDATE SET name=excluded.name,href=excluded.href,smart=excluded.smart WHERE searches.library_id=excluded.library_id",
+      ).run(id, key, text(input.name), Number(!!input.smart), href);
+      return {};
+    }
     if (action === "groups") {
       const rows = db
         .query<

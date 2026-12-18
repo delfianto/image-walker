@@ -15,7 +15,7 @@ import { mediaInspection, mediaVersion } from "./metadata";
 import { videoCapabilities } from "./video";
 
 // Bump when changes to normalization affect persisted search fields or facets.
-const parserVersion = 7;
+const parserVersion = 8;
 const batchSize = 24;
 const concurrentReaders = 4;
 
@@ -108,13 +108,51 @@ export function mediaPredicate(
     } else conditions.push("0");
   }
 
+  const tests = new Map<string, string[]>();
+  for (const [i, r] of (filters.rules ?? []).entries()) {
+    const key = "rule" + i,
+      field = r.field;
+    const op = ["=", "<", ">", "<=", ">="].find((v) => v === r.op) ?? "=";
+    let sql = "";
+    let v: string | number = r.value;
+    if (field === "filename") sql = `instr(lower(media.name),lower($${key}))>0`;
+    if (field === "orientation") {
+      const sign = r.value === "portrait" ? "<" : r.value === "landscape" ? ">" : "=";
+      sql = `media.path IN(SELECT path FROM image_sizes WHERE width${sign}height)`;
+    }
+    if (field === "rating") {
+      sql = `coalesce(${ratingValue},0)${op}$${key}`;
+      v = Number(v);
+    }
+    if (field === "after" || field === "before") {
+      sql = `media.modified${field === "after" ? ">=" : "<"}$${key}`;
+      v = Date.parse(r.value);
+    }
+    if (field === "width" || field === "height") {
+      sql = `media.path IN(SELECT path FROM image_sizes WHERE ${field}${op}$${key})`;
+      v = Number(v);
+    }
+    if (field === "steps" || field === "seed") {
+      sql = `${field}${op}$${key}`;
+      if (field === "steps") v = Number(v);
+    }
+    if (!sql) continue;
+    if (field !== "orientation") values[key] = v;
+    tests.set(field, [...(tests.get(field) ?? []), sql]);
+  }
+  const pass: string[] = [];
+  for (const [field, list] of tests)
+    (field === "steps" || field === "seed" ? pass : conditions).push("(" + list.join(" OR ") + ")");
+  if (pass.length)
+    conditions.push(`media.path IN(SELECT path FROM indexed_passes WHERE ${pass.join(" AND ")})`);
+
   for (const kind of facetKinds) {
     const selected = filters.facets[kind];
     if (!selected?.length || except === kind) continue;
     conditions.push(`media.path IN (
       SELECT link.media_path FROM generation_values value
       JOIN generation_media_values link ON link.value_id = value.id
-      WHERE value.kind = '${kind}' AND value.name IN (SELECT value FROM json_each($${kind}))
+      WHERE value.kind = '${kind}' AND value.name COLLATE NOCASE IN (SELECT value FROM json_each($${kind}))
     )`);
     values[kind] = JSON.stringify(selected);
   }
@@ -137,6 +175,9 @@ export function openGenerationIndex(db: Database) {
       workflow TEXT,
       settings TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS image_sizes(path TEXT PRIMARY KEY REFERENCES generation_metadata(path) ON DELETE CASCADE,width INTEGER,height INTEGER);
+    CREATE TABLE IF NOT EXISTS indexed_passes(path TEXT REFERENCES generation_metadata(path) ON DELETE CASCADE,idx INTEGER,seed TEXT,steps INTEGER,PRIMARY KEY(path,idx)) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS pass_seed ON indexed_passes(seed,steps);
     CREATE INDEX IF NOT EXISTS generation_failures ON generation_metadata(failed) WHERE failed = 1;
     CREATE TABLE IF NOT EXISTS generation_values (
       id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, UNIQUE(kind, name)
@@ -214,7 +255,21 @@ export function openGenerationIndex(db: Database) {
           extra: generation?.extraSettings ?? [],
         }),
       );
-      if (!result.changes || !generation) continue;
+      if (!result.changes) continue;
+      if (row.width && row.height)
+        db.query("INSERT INTO image_sizes VALUES(?,?,?)").run(row.path, row.width, row.height);
+      if (!generation) continue;
+      if (!generation.multipleOutputs)
+        for (const [index, p] of generation.passes.entries()) {
+          const seed = p.settings.find((s) => s.label === "Seed")?.value;
+          const steps = p.settings.find((s) => s.label === "Steps")?.value;
+          db.query("INSERT INTO indexed_passes VALUES(?,?,?,?)").run(
+            row.path,
+            index,
+            seed ?? null,
+            steps && /^\d+$/.test(steps) ? Number(steps) : null,
+          );
+        }
       for (const [kind, value] of facetValues(generation)) {
         putValue.run(kind, value);
         linkValue.run(row.path, kind, value);

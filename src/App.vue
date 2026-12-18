@@ -6,6 +6,7 @@ import {
   Folders,
   Images,
   Heart,
+  Search,
   Tags,
   PanelLeft,
   LayoutGrid,
@@ -525,6 +526,13 @@ watch(
           @click="open('Organize', [...selected.values()])"
         >
           <Tags :size="17" /><span class="view-label">Organize</span>
+        </button>
+        <button
+          aria-label="Advanced search"
+          title="Advanced search"
+          @click="open('Advanced search')"
+        >
+          <Search :size="17" /><span class="view-label">Advanced search</span>
         </button>
       </div>
 

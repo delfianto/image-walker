@@ -226,3 +226,17 @@ NFC, limited to 80 characters and compared in lowercase within each category.
 Use **Organize** without a selection to filter by rating or group. Counts and
 covers describe the entire library. Clicking a group searches the current
 folder and descendants. Choose **Entire library** to widen the search.
+
+## 13. Advanced search
+
+Open **Advanced search** to combine terms such as
+`model:"Oak" steps:>20 filename:"sunset" after:2026-01-01`. Escape quotes
+and backslashes with a backslash. Comparisons accept =, <, <=, > or >=.
+Dates are UTC midnight, inclusive for after and exclusive for before.
+Repeated conditions on one field match any value. Seed and steps must match
+one recorded pass. Ambiguous multiple-output passes are excluded.
+The regular search box treats colons as ordinary prompt text.
+
+Save a search or smart collection to reopen its current folder, view and
+filters against the live index. Open a saved entry, then reopen Advanced search
+to edit and update it. Optional local history keeps the last 20 submissions.
