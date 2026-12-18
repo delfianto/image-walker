@@ -1,15 +1,16 @@
 import { libraryFetch } from "../shared/roots";
 import { useReview } from "./review";
 import { inject, provide, ref, type InjectionKey, type Ref } from "vue";
+import type { GalleryLocation } from "../shared/gallery-route";
 import type { GalleryItem, MediaFilters, LibraryView } from "../shared/library";
-type Location = { folder: string; view: LibraryView; filters: MediaFilters };
+
 const key: InjectionKey<ReturnType<typeof provideWorkspace>> = Symbol("workspace");
 export function useWorkspace() {
   return inject(key)!;
 }
 export function provideWorkspace(
   id: Ref<string>,
-  route: Ref<Location>,
+  route: Ref<GalleryLocation>,
   navigate: (folder: string, view?: LibraryView, filters?: MediaFilters) => void,
   refresh: () => void,
   source: (item: GalleryItem) => void,

@@ -9,7 +9,7 @@ import {
 
 const folderPrefix = "/folders";
 
-interface GalleryLocation {
+export interface GalleryLocation {
   root?: string;
   folder: string;
   view: LibraryView;
