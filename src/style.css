@@ -1407,3 +1407,38 @@ h1 {
     display: none;
   }
 }
+.pin img {
+  width: 1.6rem;
+  height: 1.6rem;
+  object-fit: cover;
+  border-radius: 0.3rem;
+}
+.pin span {
+  max-width: 7rem;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.pin-status {
+  padding: 0.3rem 0.75rem;
+  text-align: center;
+  font-size: 0.8rem;
+}
+.preview button[aria-pressed="true"] {
+  color: var(--color-primary);
+  background: var(--accent-surface);
+}
+@media (max-width: 520px) {
+  .preview > header {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .preview-title {
+    flex-basis: 100%;
+  }
+  .action-bar {
+    gap: 0.25rem;
+    max-height: 40dvh;
+    overflow: auto;
+  }
+}

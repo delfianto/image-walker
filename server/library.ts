@@ -264,16 +264,18 @@ export async function openLibrary(source: string | undefined, storage: string) {
   async function revisions(paths: string[]) {
     if (paths.length > 100) throw new LibraryError("Too many items.", 413);
     await ensureCurrent();
-    const lookup = db.query<{ file_version: string }, [string]>(
-      "SELECT file_version FROM media WHERE path=?",
-    );
-    return {
-      libraryId: libraryId(),
-      revisions: paths.map((path) => {
-        const row = lookup.get(path);
-        return row ? revision(row.file_version) : null;
+    const id = libraryId();
+    const revisions = await Promise.all(
+      paths.map(async (path) => {
+        try {
+          const { file } = await original(path);
+          return revision(mediaVersion(await stat(file)));
+        } catch {
+          return null;
+        }
       }),
-    };
+    );
+    return { libraryId: id, revisions };
   }
 
   const updateFavorites = db.transaction(({ libraryId: id, items, favorite }: FavoriteChange) => {

@@ -10,14 +10,14 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 3/18 complete** · **First release — 3/5** · **Remaining P0 — 0/2** · **P1 — 0/5** · **P2 — 0/6**
+**Overall — 4/18 complete** · **First release — 4/5** · **Remaining P0 — 0/2** · **P1 — 0/5** · **P2 — 0/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                 |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------- |
 | [x]  | A1  | [Multi-select and action bar](#a1-multi-select-and-action-bar)                     | P0       | —                            | M      | Done    | Chromium 1280/320, Feed range across pages, keyboard preview, 17 tests                                   |
 | [x]  | A2  | [Favorites and durable storage](#a2-favorites-and-durable-storage)                 | P0       | A1 for bulk actions          | M      | Done    | server/favorites.test.ts, generation-index tests, upgraded database, dev and production Chromium         |
 | [x]  | A3  | [Image viewer controls](#a3-image-viewer-controls)                                 | P0       | —                            | M      | Done    | src/viewport.test.ts, desktop and mobile zoom, fullscreen, EXIF rotation, video and exact seed clipboard |
-| [ ]  | A4  | [Compare two images](#a4-compare-two-images)                                       | P0       | A1, A3                       | M      | Planned | —                                                                                                        |
+| [x]  | A4  | [Compare two images](#a4-compare-two-images)                                       | P0       | A1, A3                       | M      | Done    | src/compare.test.ts, Chromium cross-folder pins, compare, swap, focus return and linked zoom             |
 | [ ]  | A5  | [First release verification](#a5-first-release-verification)                       | P0       | A1–A4                        | S      | Planned | —                                                                                                        |
 | [ ]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Planned | —                                                                                                        |
 | [ ]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Planned | —                                                                                                        |
@@ -137,14 +137,14 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 
 **Design** — Start with two image slots, A and B. Let people compare a pair selected together or pin one image while looking for another. Comparison is temporary and local to the open tab.
 
-- [ ] Add **Pin for comparison** to preview and **Compare** to the selection bar. Enable immediate comparison for exactly two distinct images. Explain how to replace a pin if both slots are filled.
-- [ ] Show a compact tray with thumbnails, names, remove controls and **Open comparison**. Retain pins across folder navigation, searches, pagination and view switches. Clear on library change. Detect a stale pin before displaying its replacement.
-- [ ] Add a comparison dialog with equal-width panes on desktop and a labeled A/B switcher on small screens. Provide **Swap**, **Replace**, **Favorite**, **Remove** and **Close**. Restore the previous gallery or preview and its focus on close.
-- [ ] Reuse the A3 viewport. Default to independent Fit. Offer **Link zoom and pan** using a shared focal point expressed as fractions of image width and height, and a zoom multiplier relative to each pane's Fit. Clamp each pane independently.
-- [ ] Fetch details only for active comparison items through the existing media URL helper. Cancel obsolete requests on replacement. A failure in one pane keeps the other usable and offers a per-pane retry.
-- [ ] Put image content first, followed by positive prompts and models. Offer **Only show differences** and collapsible negative prompts, sampling passes, extra parameters and file information.
-- [ ] Build a pure comparison function over `MediaDetails`. Separate semantic comparison from rendering. Include fixtures for missing metadata, repeated LoRAs, multiple passes, exact seeds, Unicode prompts and ambiguous outputs.
-- [ ] Show word-level prompt additions and removals with accessible labels and styling beyond color. Preserve original prompt text for copying. Cap expensive comparisons and fall back to showing both full prompts for exceptionally long inputs.
+- [x] Add **Pin for comparison** to preview and **Compare** to the selection bar. Enable immediate comparison for exactly two distinct images. Explain how to replace a pin if both slots are filled.
+- [x] Show a compact tray with thumbnails, names, remove controls and **Open comparison**. Retain pins across folder navigation, searches, pagination and view switches. Clear on library change. Detect a stale pin before displaying its replacement.
+- [x] Add a comparison dialog with equal-width panes on desktop and a labeled A/B switcher on small screens. Provide **Swap**, **Replace**, **Favorite**, **Remove** and **Close**. Restore the previous gallery or preview and its focus on close.
+- [x] Reuse the A3 viewport. Default to independent Fit. Offer **Link zoom and pan** using a shared focal point expressed as fractions of image width and height, and a zoom multiplier relative to each pane's Fit. Clamp each pane independently.
+- [x] Fetch details only for active comparison items through the existing media URL helper. Cancel obsolete requests on replacement. A failure in one pane keeps the other usable and offers a per-pane retry.
+- [x] Put image content first, followed by positive prompts and models. Offer **Only show differences** and collapsible negative prompts, sampling passes, extra parameters and file information.
+- [x] Build a pure comparison function over `MediaDetails`. Separate semantic comparison from rendering. Include fixtures for missing metadata, repeated LoRAs, multiple passes, exact seeds, Unicode prompts and ambiguous outputs.
+- [x] Show word-level prompt additions and removals with accessible labels and styling beyond color. Preserve original prompt text for copying. Cap expensive comparisons and fall back to showing both full prompts for exceptionally long inputs.
 
 #### Difference rules
 

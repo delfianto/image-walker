@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  Pin,
   Maximize,
   Minimize,
   ChevronLeft,
@@ -21,13 +22,19 @@ import MediaDetailsPanel from "./MediaDetailsPanel.vue";
 
 const props = defineProps<{
   item: MediaItem | null;
+  pins: MediaItem[];
   nearby: MediaItem[];
   position: number;
   total: number;
   previous: boolean;
   next: boolean;
 }>();
-const emit = defineEmits<{ close: []; step: [delta: number]; select: [item: MediaItem] }>();
+const emit = defineEmits<{
+  pin: [item: MediaItem];
+  close: [];
+  step: [delta: number];
+  select: [item: MediaItem];
+}>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const video = ref<HTMLVideoElement | null>(null);
 const failed = ref(false);
@@ -168,6 +175,17 @@ function onKeys(event: KeyboardEvent) {
           <Minimize v-if="full" :size="17" /><Maximize v-else :size="17" />
         </button>
         <FavoriteButton :item="item" />
+        <button
+          v-if="item.kind === 'image'"
+          class="btn btn-ghost btn-square"
+          aria-label="Pin for comparison"
+          :aria-pressed="pins.some((p) => p.path === item?.path)"
+          :disabled="pins.length >= 2 && !pins.some((p) => p.path === item?.path)"
+          title="Pin for comparison"
+          @click="emit('pin', item)"
+        >
+          <Pin :size="17" />
+        </button>
         <a
           class="btn btn-ghost btn-square"
           :href="mediaUrl('original', item)"
@@ -188,6 +206,13 @@ function onKeys(event: KeyboardEvent) {
         </button>
       </header>
       <FavoriteError />
+      <div class="pin-status" v-if="pins.length && item.kind === 'image'" role="status">
+        {{
+          pins.length === 2
+            ? "Close preview to compare or unpin an image to replace it."
+            : "One image pinned. Pin another to compare."
+        }}
+      </div>
       <div class="preview-body" :class="{ 'with-details': showDetails }">
         <div class="preview-viewer">
           <div class="preview-stage">

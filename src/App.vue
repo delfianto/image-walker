@@ -28,7 +28,8 @@ import {
 import GenerationFilters from "./components/GenerationFilters.vue";
 import MediaCard from "./components/MediaCard.vue";
 import MediaPreview from "./components/MediaPreview.vue";
-import { useSelection } from "./selection";
+import Comparison from "./components/Comparison.vue";
+import { checkItems, useSelection } from "./selection";
 import { provideFavorites } from "./favorites";
 import FavoriteError from "./components/FavoriteError.vue";
 import ThemeToggle from "./components/ThemeToggle.vue";
@@ -55,6 +56,38 @@ const rootFolders = ref<Folder[]>([]);
 const media = ref<MediaItem[]>([]);
 const libraryId = ref("");
 const { selected, notice, toggle, clear, selectLoaded, reconcile } = useSelection(media);
+const pins = ref<MediaItem[]>([]);
+const comparing = ref(false);
+const pinError = ref("");
+const canCompare = computed(
+  () => selected.size === 2 && [...selected.values()].every((item) => item.kind === "image"),
+);
+function removePin(item: MediaItem) {
+  comparing.value = false;
+  pins.value = pins.value.filter((entry) => entry.path !== item.path);
+}
+function pin(item: MediaItem) {
+  if (pins.value.some((entry) => entry.path === item.path)) removePin(item);
+  else if (pins.value.length < 2) pins.value.push(item);
+}
+async function openComparison(items = pins.value) {
+  const task = request;
+  if (!task) return;
+  pinError.value = "";
+  try {
+    const stale = await checkItems(items, libraryId.value, task.signal);
+    if (task.signal.aborted) return;
+    if (stale.size) {
+      pins.value = items.filter((item) => !stale.has(item.path));
+      pinError.value = "A pinned file changed. Refresh and pin it again.";
+      return;
+    }
+    pins.value = items;
+    comparing.value = true;
+  } catch (e) {
+    if (!task.signal.aborted) pinError.value = (e as Error).message;
+  }
+}
 const total = ref(0);
 const indexStatus = ref<GenerationIndexStatus | null>(null);
 const filtered = computed(() => hasMediaFilters(route.value.filters));
@@ -138,7 +171,7 @@ const { save, busy, failure } = provideFavorites(
   (batch, state, bulk) => {
     const revisions = new Map(batch.map((item) => [item.path, item.revision]));
     const matches = (item: MediaItem) => revisions.get(item.path) === item.revision;
-    for (const item of [...batch, ...media.value, ...selected.values()])
+    for (const item of [...batch, ...pins.value, ...media.value, ...selected.values()])
       if (matches(item)) item.favorite = state;
     if (bulk) for (const item of selected.values()) if (matches(item)) selected.delete(item.path);
     if (!state && route.value.filters.favorite) {
@@ -230,11 +263,19 @@ async function loadFolder(refresh = false) {
     if (task.signal.aborted) return;
     if (libraryId.value !== result.libraryId) {
       clear(false);
+      pins.value = [];
+      comparing.value = false;
+      pinError.value = "";
       failure.value = "";
       libraryId.value = result.libraryId;
       rootFolders.value = [];
     }
     await reconcile(result.libraryId, task.signal);
+    const stale = await checkItems(pins.value, result.libraryId, task.signal);
+    if (!task.signal.aborted && stale.size) {
+      pins.value = pins.value.filter((item) => !stale.has(item.path));
+      pinError.value = "A changed or missing image was unpinned.";
+    }
     if (task.signal.aborted) return;
     folders.value = result.folders;
     media.value = result.items;
@@ -318,6 +359,7 @@ onUnmounted(() => {
 
 watch(route, () => {
   clear(false);
+  comparing.value = false;
   window.scrollTo({ top: 0 });
   void loadFolder();
 });
@@ -605,24 +647,52 @@ watch(
         </div>
       </template>
       <p role="status" :class="notice ? 'selection-notice' : 'sr-only'">{{ notice }}</p>
-      <div v-if="selected.size" class="action-bar" role="group" aria-label="Selection">
-        <button
-          class="btn btn-sm"
-          :disabled="busy"
-          @click="save([...selected.values()], true, true)"
+      <div v-if="selected.size || pins.length || pinError" class="action-bar">
+        <p role="alert" v-if="pinError">
+          {{ pinError }} <button class="btn btn-xs" @click="pinError = ''">Dismiss</button>
+        </p>
+        <template v-if="pins.length">
+          <button
+            v-for="item in pins"
+            :key="item.path"
+            class="pin btn btn-sm"
+            :aria-label="'Unpin ' + item.name"
+            @click="removePin(item)"
+          >
+            <img :src="mediaUrl('thumbnail', item)" alt="" /><span>{{ item.name }}</span> ×
+          </button>
+          <button v-if="pins.length === 2" class="btn btn-primary btn-sm" @click="openComparison()">
+            Open comparison
+          </button>
+          <span v-else>Pin another image to compare</span>
+        </template>
+        <template v-if="selected.size">
+          <button
+            class="btn btn-sm"
+            :disabled="!canCompare"
+            @click="openComparison([...selected.values()])"
+          >
+            Compare
+          </button>
+          <span v-if="!canCompare">Select two images to compare</span>
+          <button
+            class="btn btn-sm"
+            :disabled="busy"
+            @click="save([...selected.values()], true, true)"
+          >
+            Add to favorites
+          </button>
+          <button
+            class="btn btn-sm"
+            :disabled="busy"
+            @click="save([...selected.values()], false, true)"
+          >
+            Remove from favorites
+          </button>
+          <span aria-live="polite">{{ selected.size }} selected</span>
+          <button class="btn btn-sm" @click="selectLoaded">Select loaded</button>
+          <button class="btn btn-sm" @click="clear()">Clear selection</button></template
         >
-          Add to favorites
-        </button>
-        <button
-          class="btn btn-sm"
-          :disabled="busy"
-          @click="save([...selected.values()], false, true)"
-        >
-          Remove from favorites
-        </button>
-        <span aria-live="polite">{{ selected.size }} selected</span>
-        <button class="btn btn-sm" @click="selectLoaded">Select loaded</button>
-        <button class="btn btn-sm" @click="clear()">Clear selection</button>
       </div>
     </main>
   </div>
@@ -634,6 +704,8 @@ watch(
   </dialog>
   <MediaPreview
     :item="preview"
+    :pins="pins"
+    @pin="pin"
     :nearby="nearby"
     :position="previewIndex + 1"
     :total="total"
@@ -642,5 +714,12 @@ watch(
     @close="previewIndex = -1"
     @step="stepPreview"
     @select="openPreview"
+  />
+  <Comparison
+    v-if="comparing"
+    :items="pins"
+    @swap="pins = pins.toReversed()"
+    @remove="removePin"
+    @close="comparing = false"
   />
 </template>
