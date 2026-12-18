@@ -43,6 +43,8 @@ export function visualJobs(
 ) {
   db.exec(`CREATE TABLE IF NOT EXISTS fingerprints(library_id TEXT,path TEXT,version TEXT,exact TEXT,visual TEXT,PRIMARY KEY(library_id,path)) WITHOUT ROWID;
  CREATE TABLE IF NOT EXISTS dismissed(library_id TEXT,pair TEXT,PRIMARY KEY(library_id,pair)) WITHOUT ROWID;
+ CREATE TRIGGER IF NOT EXISTS fingerprints_changed AFTER UPDATE OF file_version ON media WHEN old.file_version<>new.file_version BEGIN DELETE FROM fingerprints WHERE path=old.path AND version=old.file_version; END;
+ CREATE TRIGGER IF NOT EXISTS fingerprints_removed AFTER DELETE ON media BEGIN DELETE FROM fingerprints WHERE path=old.path AND version=old.file_version; END;
  CREATE INDEX IF NOT EXISTS media_sizes ON media(bytes);`);
   const progress = { running: false, total: 0, done: 0, failed: 0, paused: false };
   let controller: AbortController | undefined;

@@ -50,6 +50,8 @@ function facetValues(generation: GenerationDetails) {
 
 export const activeLibrary = "(SELECT id FROM libraries JOIN library_root USING(root))";
 export const ratingValue = `(SELECT stars FROM ratings r WHERE r.library_id=${activeLibrary} AND r.path=media.path AND r.version=media.file_version)`;
+export const membershipValue = `(SELECT json_group_array(m.group_id) FROM memberships m JOIN groups g ON g.id=m.group_id
+       WHERE m.path=media.path AND m.version=media.file_version AND g.library_id=${activeLibrary})`;
 export const favoriteMatch = `EXISTS (
  SELECT 1 FROM favorites f
  WHERE f.library_id=(SELECT id FROM libraries JOIN library_root USING(root))

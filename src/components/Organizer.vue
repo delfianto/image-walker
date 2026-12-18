@@ -56,7 +56,13 @@ function apply(action: string, group?: string, stars?: number) {
       message.value = `Updated ${saved} of ${targets.value.length}.`;
     }
     await load();
-    if (filters.value.rating || filters.value.tag || filters.value.collection) refresh();
+    if (
+      filters.value.rating ||
+      filters.value.rules?.some((r) => r.field === "rating") ||
+      filters.value.tag ||
+      filters.value.collection
+    )
+      refresh();
   });
 }
 function filter(key: Group["kind"] | "rating", value: string, all = false) {

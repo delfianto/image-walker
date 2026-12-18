@@ -2,7 +2,7 @@
 
 **Goal** — Help people find a generation, compare alternatives, keep the best results and reuse the settings that produced them. Opening the app should still take someone directly to their folders.
 
-**Status** — See the tracker for verified milestones. See the [UI tour](ui-tour.md) for the current controls.
+**Status** — All 18 milestones have been implemented. The [UI tour](ui-tour.md) covers the controls. See [setup](../README.md) for optional integrations.
 
 The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?modelVersionId=3521330) inspired the comparison, organization and prompt reuse ideas. The [Image Walker UI tour](ui-tour.md) documents the starting point. Routes, schemas, limits and shortcuts below are proposed designs. Record changes to those decisions here as work proceeds.
 
@@ -21,17 +21,17 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | A5  | [First release verification](#a5-first-release-verification)                       | P0       | A1–A4                        | S      | Done   | [ea33d42](https://github.com/delfianto/image-walker/commit/ea33d42) Production build eae556f, see first release evidence record                                              |
 | [x]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Done   | [d41c5ba](https://github.com/delfianto/image-walker/commit/d41c5ba) Indexed summary test, Chromium display settings, 320 px overflow, resize, 1945 px Back restoration       |
 | [x]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Done   | [f0ffe01](https://github.com/delfianto/image-walker/commit/f0ffe01) Chromium 1280/320, four panes, active pair, slider endpoints, slideshow pause and page boundary          |
-| [x]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Done   | workspace.test.ts, Chromium 1280/320, 26 tests                                                                                                                               |
-| [x]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Done   | search.test.ts and production saved search with 20-digit seed, 27 tests                                                                                                      |
-| [x]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Done   | Chromium model gallery counts and sampler statistics, two distinct Oak hashes                                                                                                |
-| [x]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Done   | Mobile prompt save and reopen, workflow byte equality after replacement, exact seed                                                                                          |
-| [x]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Done   | Chromium keyboard review, history opt-in, clear and text-entry checks                                                                                                        |
-| [x]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Done   | Seven transformation fixtures, comparison and persistent dismissal after restart                                                                                             |
-| [x]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Done   | Local CPU benchmark, opt-in and disabled states, source exclusion and index removal                                                                                          |
-| [x]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Done   | Scoped Euler total and linked gallery matched. 30,000-row synthetic SQLite plans and summary took 44 ms locally.                                                             |
-| [x]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Done   | 28 tests, sidecar hashes, missing roots, symlinks, renamed weights and mobile-accessible check                                                                               |
-| [x]  | D5  | [ComfyUI handoff](#d5-comfyui-handoff)                                             | P2       | C4                           | L      | Done   | 29 tests including mock receiver, browser cancel and confirmed byte-identical handoff                                                                                        |
-| [x]  | D6  | [Multiple library roots](#d6-multiple-library-roots)                               | P2       | A2, C2                       | L      | Done   | 31 tests, two libraries with matching paths, offline third root, browser 1280 and 320, cursor and favorite isolation                                                         |
+| [x]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Done   | `d8b6974` workspace.test.ts, Chromium 1280/320, 26 tests                                                                                                                     |
+| [x]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Done   | `0dc0fcd` search.test.ts and production saved search with 20-digit seed, 27 tests                                                                                            |
+| [x]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Done   | `61282ed` Chromium model gallery counts and sampler statistics, two distinct Oak hashes                                                                                      |
+| [x]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Done   | `0ceffda` Mobile prompt save and reopen, workflow byte equality after replacement, exact seed                                                                                |
+| [x]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Done   | `95187ea` Chromium keyboard review, history opt-in, clear and text-entry checks                                                                                              |
+| [x]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Done   | `cb7f378` Seven transformation fixtures, comparison and persistent dismissal after restart                                                                                   |
+| [x]  | D2  | [Visual similarity](#d2-visual-similarity)                                         | P2       | C2                           | L      | Done   | `a753bed` Local CPU benchmark, opt-in and disabled states, source exclusion and index removal                                                                                |
+| [x]  | D3  | [Generation analytics](#d3-generation-analytics)                                   | P2       | C3                           | M      | Done   | `f6c8af3` Scoped Euler total and linked gallery matched. 30,000-row synthetic SQLite plans and summary took 44 ms locally.                                                   |
+| [x]  | D4  | [Local model inventory](#d4-local-model-inventory)                                 | P2       | C3                           | L      | Done   | `b4652ea` 28 tests, sidecar hashes, missing roots, symlinks, renamed weights and mobile-accessible check                                                                     |
+| [x]  | D5  | [ComfyUI handoff](#d5-comfyui-handoff)                                             | P2       | C4                           | L      | Done   | `b99fdb8` 29 tests including mock receiver, browser cancel and confirmed byte-identical handoff                                                                              |
+| [x]  | D6  | [Multiple library roots](#d6-multiple-library-roots)                               | P2       | A2, C2                       | L      | Done   | `6064f77` 31 tests, two libraries with matching paths, offline third root, browser 1280 and 320, cursor and favorite isolation                                               |
 
 ### How to maintain the tracker
 
@@ -411,6 +411,20 @@ Neither page made per-card details requests. The JavaScript heap measured 3.26 M
 ### P0 verification after B2
 
 The production browser suite passed on `f0ffe01` at desktop and emulated mobile sizes. Checks included all first-release workflows, four-image review, before/after controls, slideshow pagination and pause, masonry resizing, settings persistence and scroll restoration. A 120-item favorites write with an injected second-batch failure retained the 20 unconfirmed selections. Retrying produced 120 matches. The final Bun suite includes 25 tests, covering failed migration recovery and favorites URL round trips.
+
+### P1 and P2 verification
+
+The production build passed the gallery regression checks in headless Chromium
+at desktop and emulated phone widths. The combined suite ran with Civitai
+lookup disabled. The Bun suite now has 33 passing tests, including smart
+collection updates after indexing, exact workflow preservation, analytics
+drill-down, duplicate dismissal, model inventory and root isolation.
+
+- **Storage** uses the existing SQLite database for the default library. Each additional root has a separate database. Back up the full data directory before upgrading. Background metadata indexing repopulates derived fields.
+- **Duplicate review** is opt-in. The test set included resizing, recompression, a color change, a center crop and an unrelated screenshot. The crop was missed by the perceptual hash.
+- **Similarity** was tested with the supported local model and separately with no model configured. [Installation and benchmark results](../README.md#local-visual-search) include model size, CPU timing and memory. Scores are approximate.
+- **ComfyUI** was tested with a local receiver for cancellation, payload, unsupported endpoints and uncertain responses. An installed ComfyUI instance was not available for a live import.
+- **Library switching** was tested with two available libraries and one unavailable library. The cross-library preview is deliberately read-only and limited to the newest 60 results. Per-library navigation retains full pagination.
 
 ## Decision log
 

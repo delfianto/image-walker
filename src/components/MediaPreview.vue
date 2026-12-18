@@ -88,6 +88,7 @@ function resize(e: PointerEvent) {
     );
 }
 function syncDialog() {
+  status.value = "";
   if (!props.item && full.value) leaveFull();
   failed.value = false;
   if (props.item && !dialog.value?.open) dialog.value?.showModal();

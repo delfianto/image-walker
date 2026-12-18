@@ -15,7 +15,7 @@ import {
 } from "../shared/library";
 import { openWorkspace } from "./workspace";
 import {
-  activeLibrary,
+  membershipValue,
   ratingValue,
   favoriteMatch,
   mediaPredicate,
@@ -362,8 +362,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
       .query<GalleryItem, Record<string, string | number | null>>(`
       SELECT path, name, folder, kind, modified, bytes, file_version AS revision, ${favoriteMatch} AS favorite,
       ${ratingValue} AS rating,
-      (SELECT json_group_array(m.group_id) FROM memberships m JOIN groups g ON g.id=m.group_id
-       WHERE m.path=media.path AND m.version=media.file_version AND g.library_id=${activeLibrary}) AS groups,
+      ${membershipValue} AS groups,
       json_extract(summary.settings,'$.width') AS width,
       json_extract(summary.settings,'$.height') AS height,
       json_extract(summary.settings,'$.model') AS model
@@ -514,7 +513,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
         JSON.stringify(
           item.kind === "video"
             ? ["video-poster-v1", file, mediaVersion(info)]
-            : [file, info.mtimeMs, info.size, 480, 80],
+            : [file, mediaVersion(info), 480, 80],
         ),
       )
       .digest("hex");

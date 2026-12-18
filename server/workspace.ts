@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import type { Group, MediaItem } from "../shared/library";
 import { visualJobs } from "./visual";
 import { promptStore } from "./prompts";
-import { favoriteMatch, ratingValue } from "./generation-index";
+import { favoriteMatch, membershipValue, ratingValue } from "./generation-index";
 import { analytics } from "./analytics";
 import { inventory } from "./models";
 import { scope, models } from "./explore";
@@ -56,12 +56,22 @@ export function openWorkspace(
       throw new LibraryError("File changed. Refresh and select again.", 409);
     return { path: item.path, version: row.version };
   }
-  const lookup = db.query<MediaItem & { favorite: number; rating: number }, [string, string]>(
-    `SELECT path,name,folder,kind,modified,bytes,(SELECT width FROM image_sizes WHERE path=media.path) AS width,(SELECT height FROM image_sizes WHERE path=media.path) AS height,${favoriteMatch} AS favorite,${ratingValue} AS rating FROM media WHERE path=? AND file_version=?`,
+  const lookup = db.query<
+    MediaItem & { favorite: number; rating: number; groups: string },
+    [string, string]
+  >(
+    `SELECT path,name,folder,kind,modified,bytes,(SELECT width FROM image_sizes WHERE path=media.path) AS width,(SELECT height FROM image_sizes WHERE path=media.path) AS height,${favoriteMatch} AS favorite,${ratingValue} AS rating,${membershipValue} AS groups FROM media WHERE path=? AND file_version=?`,
   );
   function resolve(path: string, version: string) {
     const item = lookup.get(path, version);
-    return item ? { ...item, revision: revision(version), favorite: !!item.favorite } : null;
+    return item
+      ? {
+          ...item,
+          groups: JSON.parse(item.groups) as string[],
+          revision: revision(version),
+          favorite: !!item.favorite,
+        }
+      : null;
   }
   const similarity = similarityStore(db, original, resolve, checked);
   const duplicates = visualJobs(db, original, resolve);

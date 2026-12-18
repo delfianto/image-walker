@@ -1639,3 +1639,21 @@ h1 {
 .view-toggle button {
   flex-shrink: 0;
 }
+.preview-organize {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.8rem;
+  border-bottom: 1px solid var(--line);
+}
+.preview-organize span {
+  margin-left: auto;
+  color: var(--ink-muted);
+}
+@media (min-width: 741px) and (max-height: 700px) {
+  .sidebar .folder-nav {
+    min-height: 9rem;
+  }
+}

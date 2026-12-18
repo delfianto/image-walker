@@ -1,5 +1,5 @@
 import { realpath } from "node:fs/promises";
-import { resolve, join, sep, isAbsolute } from "node:path";
+import { resolve, join, relative, sep, isAbsolute } from "node:path";
 import { LibraryError, openLibrary } from "./library";
 
 interface Root {
@@ -32,16 +32,16 @@ export async function registry(
   }
   const canonical = async (path: string) => await realpath(path).catch(() => resolve(path));
   const base = await canonical(data);
+  function contains(parent: string, child: string) {
+    const rel = relative(parent, child);
+    return rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel);
+  }
   const paths = [base];
   for (const entry of roots) {
     if (!entry.path) continue;
     entry.path = await canonical(entry.path);
     const path = entry.path;
-    if (
-      paths.some(
-        (other) => other === path || other.startsWith(path + sep) || path.startsWith(other + sep),
-      )
-    )
+    if (paths.some((other) => contains(other, path) || contains(path, other)))
       throw new Error("Library and data directories must not overlap.");
     paths.push(path);
   }

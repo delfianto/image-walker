@@ -214,7 +214,9 @@ const { open, panel, api, review } = provideWorkspace(
   },
   (item) => {
     panel.value = "";
-    sourceItem.value = item;
+    sourceItem.value =
+      media.value.find((entry) => entry.path === item.path && entry.revision === item.revision) ??
+      item;
     previewIndex.value = -2;
   },
   (items) => {
@@ -249,7 +251,7 @@ const { save, busy, failure } = provideFavorites(
       const before = media.value.length;
       media.value = media.value.filter((item) => !matches(item));
       total.value -= before - media.value.length;
-      if (current)
+      if (current && previewIndex.value >= 0)
         previewIndex.value = matches(current)
           ? Math.min(previewIndex.value, media.value.length - 1)
           : media.value.indexOf(current);
@@ -528,7 +530,8 @@ watch(route, async (current) => {
   );
 });
 watch(previewIndex, (index) => {
-  if (index < 0 && refreshAfterPreview) void loadFolder();
+  if (index === -1) sourceItem.value = null;
+  if (index === -1 && refreshAfterPreview) void loadFolder();
 });
 watch(
   [sentinel, next],
