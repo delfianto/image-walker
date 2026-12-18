@@ -41,11 +41,13 @@ function decodeExif(value: unknown) {
 }
 
 async function interpretAndEnrich(embedded: EmbeddedGeneration, name: string, file: string) {
-  const generation = applyAlbum(
-    interpretGeneration(embedded, name),
-    await albumMetadata(dirname(file)),
+  const parsed = interpretGeneration(embedded, name);
+  const hasBase = parsed?.models.some((m) =>
+    ["Checkpoint", "Diffusion model", "Model"].includes(m.kind),
   );
+  const generation = applyAlbum(parsed, await albumMetadata(dirname(file)));
   if (!generation) return null;
+  if (!hasBase) for (const m of generation.models) if (m.kind === "Checkpoint") m.album = true;
   await enrichGeneration(generation);
   applyCivitaiCache(generation);
   prefetchCivitaiModels(generation.models);

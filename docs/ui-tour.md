@@ -240,3 +240,10 @@ The regular search box treats colons as ordinary prompt text.
 Save a search or smart collection to reopen its current folder, view and
 filters against the live index. Open a saved entry, then reopen Advanced search
 to edit and update it. Optional local history keeps the last 20 submissions.
+
+## 14. Model explorer
+
+**Models** groups indexed references in the current results by hash or linked
+version, falling back to name and version. Search or filter by kind. **Details**
+shows common samplers, LoRAs and any available trigger words. Album associations
+are counted separately. Select the item count for the matching gallery.

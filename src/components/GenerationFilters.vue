@@ -219,6 +219,7 @@ function apply() {
     </div>
     <div
       v-if="
+        filters.identity ||
         filters.rules?.length ||
         filters.favorite ||
         filters.prompt ||
@@ -230,6 +231,13 @@ function apply() {
       class="applied-filters"
       aria-label="Applied filters"
     >
+      <button
+        v-if="filters.identity"
+        class="filter-chip"
+        @click="emit('change', { ...filters, identity: undefined })"
+      >
+        Model version · {{ filters.identity.slice(0, 8) }} <X :size="13" />
+      </button>
       <button
         class="filter-chip"
         v-for="(rule, index) in filters.rules"

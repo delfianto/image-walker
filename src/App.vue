@@ -6,6 +6,7 @@ import {
   Folders,
   Images,
   Heart,
+  Boxes,
   Search,
   Tags,
   PanelLeft,
@@ -533,6 +534,9 @@ watch(
           @click="open('Advanced search')"
         >
           <Search :size="17" /><span class="view-label">Advanced search</span>
+        </button>
+        <button aria-label="Models" title="Models" @click="open('Models')">
+          <Boxes :size="17" /><span class="view-label">Models</span>
         </button>
       </div>
 

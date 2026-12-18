@@ -54,7 +54,20 @@ export function mediaUrl(
   return `/api/${action}?${new URLSearchParams({ path: item.path, v: `${item.modified}-${item.bytes}` })}`;
 }
 
+export interface ExplorerModel extends MediaItem {
+  identity: string;
+  model_kind: GenerationModel["kind"];
+  version?: string;
+  hash?: string;
+  url?: string;
+  amount: number;
+  inferred: number;
+  triggers: string;
+  filename: string;
+}
 export interface GenerationModel {
+  triggers?: string[];
+  album?: boolean;
   kind: "Checkpoint" | "Diffusion model" | "Model" | "LoRA" | "Text encoder" | "VAE";
   name: string;
   strength?: string;
@@ -109,6 +122,7 @@ export interface Group {
   cover: MediaItem | null;
 }
 export type MediaFilters = {
+  identity?: string;
   rules?: Rule[];
   tag?: string[];
   collection?: string[];
@@ -159,6 +173,7 @@ export function readMediaFilters(query: URLSearchParams): MediaFilters {
   const type = query.get("type");
   return {
     ...extra,
+    ...(query.get("identity") ? { identity: query.get("identity")!.slice(0, 80) } : {}),
     ...(rules.length ? { rules } : {}),
     ...(query.has("favorite", "1") ? { favorite: true } : {}),
     ...(type === "image" || type === "video" ? { kind: type } : {}),
@@ -170,6 +185,7 @@ export function readMediaFilters(query: URLSearchParams): MediaFilters {
 export function writeMediaFilters(query: URLSearchParams, filters: MediaFilters) {
   for (const key of groupFilters) for (const v of filters[key] ?? []) query.append(key, v);
   for (const r of filters.rules ?? []) query.append("where", token(r));
+  if (filters.identity) query.set("identity", filters.identity);
   if (filters.kind) query.set("type", filters.kind);
   if (filters.favorite) query.set("favorite", "1");
   if (filters.prompt) query.set("q", filters.prompt);
@@ -180,6 +196,7 @@ export function writeMediaFilters(query: URLSearchParams, filters: MediaFilters)
 
 export function hasMediaFilters(filters: MediaFilters) {
   return Boolean(
+    filters.identity ||
     filters.rules?.length ||
     groupFilters.some((k) => filters[k]?.length) ||
     filters.favorite ||

@@ -3,6 +3,7 @@ import type { GenerationDetails, GenerationModel } from "../shared/library";
 
 interface ModelSidecar {
   name?: string;
+  triggers?: string[];
   hash?: string;
   url?: string;
 }
@@ -54,8 +55,20 @@ function parseSidecar(value: unknown): ModelSidecar | null {
     modelId && versionId
       ? `https://civitai.com/models/${modelId}?modelVersionId=${versionId}`
       : undefined;
-  if (!name && !hash && !url) return null;
-  return { ...(name ? { name } : {}), ...(hash ? { hash } : {}), ...(url ? { url } : {}) };
+  const words =
+    data.trainedWords ??
+    data.trained_words ??
+    (data.civitai as Record<string, unknown> | undefined)?.trainedWords;
+  const triggers = Array.isArray(words)
+    ? words.filter((v): v is string => typeof v === "string" && v.length <= 200).slice(0, 50)
+    : [];
+  if (!name && !hash && !url && !triggers.length) return null;
+  return {
+    ...(triggers.length ? { triggers } : {}),
+    ...(name ? { name } : {}),
+    ...(hash ? { hash } : {}),
+    ...(url ? { url } : {}),
+  };
 }
 
 async function readSidecar(kind: GenerationModel["kind"], name: string, roots: string[]) {
@@ -94,6 +107,7 @@ export async function enrichGeneration(generation: GenerationDetails, roots = mo
     generation.models.map(async (model) => {
       const sidecar = await modelSidecar(model.kind, model.name, roots);
       if (!sidecar) return;
+      if (sidecar.triggers) model.triggers = sidecar.triggers;
       if (sidecar.hash) model.hash ??= sidecar.hash;
       if (sidecar.url) model.url ??= sidecar.url;
       if (sidecar.name) model.linkName ??= sidecar.name;

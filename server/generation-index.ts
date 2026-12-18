@@ -15,7 +15,7 @@ import { mediaInspection, mediaVersion } from "./metadata";
 import { videoCapabilities } from "./video";
 
 // Bump when changes to normalization affect persisted search fields or facets.
-const parserVersion = 8;
+const parserVersion = 9;
 const batchSize = 24;
 const concurrentReaders = 4;
 
@@ -108,6 +108,12 @@ export function mediaPredicate(
     } else conditions.push("0");
   }
 
+  if (filters.identity) {
+    conditions.push(
+      "media.path IN(SELECT media_path FROM indexed_models WHERE identity=$identityFilter)",
+    );
+    values.identityFilter = filters.identity;
+  }
   const tests = new Map<string, string[]>();
   for (const [i, r] of (filters.rules ?? []).entries()) {
     const key = "rule" + i,
@@ -175,6 +181,8 @@ export function openGenerationIndex(db: Database) {
       workflow TEXT,
       settings TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS indexed_models(media_path TEXT REFERENCES generation_metadata(path) ON DELETE CASCADE,identity TEXT,model_kind TEXT,name TEXT,version TEXT,hash TEXT,url TEXT,album INTEGER,triggers TEXT,PRIMARY KEY(media_path,identity)) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS by_model ON indexed_models(identity,media_path);
     CREATE TABLE IF NOT EXISTS image_sizes(path TEXT PRIMARY KEY REFERENCES generation_metadata(path) ON DELETE CASCADE,width INTEGER,height INTEGER);
     CREATE TABLE IF NOT EXISTS indexed_passes(path TEXT REFERENCES generation_metadata(path) ON DELETE CASCADE,idx INTEGER,seed TEXT,steps INTEGER,PRIMARY KEY(path,idx)) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS pass_seed ON indexed_passes(seed,steps);
@@ -259,6 +267,29 @@ export function openGenerationIndex(db: Database) {
       if (row.width && row.height)
         db.query("INSERT INTO image_sizes VALUES(?,?,?)").run(row.path, row.width, row.height);
       if (!generation) continue;
+      for (const model of generation.models) {
+        if (["Text encoder", "VAE"].includes(model.kind)) continue;
+        const url = model.url?.startsWith("https://civitai.com/models/") ? model.url : null;
+        const identity = Bun.SHA256.hash(
+          JSON.stringify([
+            model.kind,
+            model.hash?.toLowerCase() ??
+              (url?.includes("modelVersionId=") ? url : [model.name, model.version]),
+          ]),
+          "hex",
+        );
+        db.query("INSERT OR IGNORE INTO indexed_models VALUES(?,?,?,?,?,?,?,?,?)").run(
+          row.path,
+          identity,
+          model.kind,
+          model.name,
+          model.version ?? null,
+          model.hash ?? null,
+          url,
+          Number(!!model.album),
+          JSON.stringify(model.triggers ?? []),
+        );
+      }
       if (!generation.multipleOutputs)
         for (const [index, p] of generation.passes.entries()) {
           const seed = p.settings.find((s) => s.label === "Seed")?.value;

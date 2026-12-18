@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 9/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 2/5** · **P2 — 0/6**
+**Overall — 10/18 complete** · **First release — 5/5** · **Remaining P0 — 2/2** · **P1 — 3/5** · **P2 — 0/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -23,7 +23,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Done    | [f0ffe01](https://github.com/delfianto/image-walker/commit/f0ffe01) Chromium 1280/320, four panes, active pair, slider endpoints, slideshow pause and page boundary          |
 | [x]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Done    | workspace.test.ts, Chromium 1280/320, 26 tests                                                                                                                               |
 | [x]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Done    | search.test.ts and production saved search with 20-digit seed, 27 tests                                                                                                      |
-| [ ]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Planned | —                                                                                                                                                                            |
+| [x]  | C3  | [Model explorer](#c3-model-explorer)                                               | P1       | C2 for exact model filtering | M      | Done    | Chromium model gallery counts and sampler statistics, two distinct Oak hashes                                                                                                |
 | [ ]  | C4  | [Prompt library](#c4-prompt-library)                                               | P1       | A2, C1                       | M      | Planned | —                                                                                                                                                                            |
 | [ ]  | C5  | [Review history and workflow shortcuts](#c5-review-history-and-workflow-shortcuts) | P1       | A4, C1, C2                   | S      | Planned | —                                                                                                                                                                            |
 | [ ]  | D1  | [Duplicate detection](#d1-duplicate-detection)                                     | P2       | A4                           | L      | Planned | —                                                                                                                                                                            |
@@ -232,11 +232,11 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 
 ### C3 Model explorer
 
-- [ ] Add a sidebar **Models** destination scoped to the active folder. Show representative covers, model kind, name, version, distinct media count and most recent matching file modification time. Label this timestamp accurately because modification time may differ from generation time.
-- [ ] Prefer verified model/version identifiers and hashes. Keep conflicting hashes separate even when names match. Mark name-only matches as uncertain. Distinguish album-level associations from embedded generation evidence.
-- [ ] Aggregate model summaries by indexed identity in SQLite. Paginate with deterministic tie-breaking. Add filters for checkpoint, diffusion model and LoRA and a search by name or version.
-- [ ] Open a model to a filtered gallery with common LoRA pairings, sampling settings and available trigger words from trusted local metadata. Display sample sizes and omit unknown statistics.
-- [ ] Reuse existing model links and offline behavior. Ensure inspecting a model does not initiate fresh outbound calls per tile. Preserve the user's folder and filters on return.
+- [x] Add a sidebar **Models** destination scoped to the active folder. Show representative covers, model kind, name, version, distinct media count and most recent matching file modification time. Label this timestamp accurately because modification time may differ from generation time.
+- [x] Prefer verified model/version identifiers and hashes. Keep conflicting hashes separate even when names match. Mark name-only matches as uncertain. Distinguish album-level associations from embedded generation evidence.
+- [x] Aggregate model summaries by indexed identity in SQLite. Paginate with deterministic tie-breaking. Add filters for checkpoint, diffusion model and LoRA and a search by name or version.
+- [x] Open a model to a filtered gallery with common LoRA pairings, sampling settings and available trigger words from trusted local metadata. Display sample sizes and omit unknown statistics.
+- [x] Reuse existing model links and offline behavior. Ensure inspecting a model does not initiate fresh outbound calls per tile. Preserve the user's folder and filters on return.
 
 **Acceptance** — Two versions with identical names and different hashes remain distinguishable. Repeated references to one model count a file once. Opening its gallery reproduces the displayed count for the same index snapshot. Missing sidecars and disabled network lookup still allow browsing.
 

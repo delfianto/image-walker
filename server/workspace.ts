@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { Group, MediaItem } from "../shared/library";
+import { models } from "./explore";
 import { LibraryError } from "./library";
 
 export function invalid(message = "Invalid library request."): never {
@@ -157,6 +158,7 @@ export function openWorkspace(
     await ensure();
     const id = libraryId();
     if (input.libraryId !== id) throw new LibraryError("Library changed. Reload this page.", 409);
+    if (input.action === "models") return models(db, input);
     return change.immediate(id, input);
   };
 }
