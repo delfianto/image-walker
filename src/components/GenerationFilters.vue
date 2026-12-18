@@ -166,6 +166,7 @@ function apply() {
 <template>
   <div class="generation-controls">
     <div class="generation-toolbar">
+      <slot />
       <form
         class="prompt-search"
         role="search"

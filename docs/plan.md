@@ -10,7 +10,7 @@ The [CyberHub Desktop feature overview](https://civarchive.com/models/3086393?mo
 
 Each row represents one independently verifiable milestone. Mark a row complete only when its checklist, acceptance criteria and applicable [verification checks](#verification-checks) pass. Checkboxes inside the detailed sections track tasks, not additional milestones.
 
-**Overall — 5/18 complete** · **First release — 5/5** · **Remaining P0 — 0/2** · **P1 — 0/5** · **P2 — 0/6**
+**Overall — 6/18 complete** · **First release — 5/5** · **Remaining P0 — 1/2** · **P1 — 0/5** · **P2 — 0/6**
 
 | Done | ID  | Milestone                                                                          | Priority | Depends on                   | Effort | Status  | Evidence                                                                                                                                                                     |
 | ---- | --- | ---------------------------------------------------------------------------------- | -------- | ---------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,7 +19,7 @@ Each row represents one independently verifiable milestone. Mark a row complete 
 | [x]  | A3  | [Image viewer controls](#a3-image-viewer-controls)                                 | P0       | —                            | M      | Done    | [218ce5c](https://github.com/delfianto/image-walker/commit/218ce5c) src/viewport.test.ts, desktop and mobile zoom, fullscreen, EXIF rotation, video and exact seed clipboard |
 | [x]  | A4  | [Compare two images](#a4-compare-two-images)                                       | P0       | A1, A3                       | M      | Done    | [eae556f](https://github.com/delfianto/image-walker/commit/eae556f) src/compare.test.ts, Chromium cross-folder pins, compare, swap, focus return and linked zoom             |
 | [x]  | A5  | [First release verification](#a5-first-release-verification)                       | P0       | A1–A4                        | S      | Done    | Production build eae556f, see first release evidence record                                                                                                                  |
-| [ ]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Planned | —                                                                                                                                                                            |
+| [x]  | B1  | [Gallery customization](#b1-gallery-customization)                                 | P0       | —                            | M      | Done    | Indexed summary test, Chromium display settings, 320 px overflow, resize, 1945 px Back restoration                                                                           |
 | [ ]  | B2  | [Advanced comparison and review](#b2-advanced-comparison-and-review)               | P0       | A4                           | M      | Planned | —                                                                                                                                                                            |
 | [ ]  | C1  | [Tags, ratings and collections](#c1-tags-ratings-and-collections)                  | P1       | A2                           | M      | Planned | —                                                                                                                                                                            |
 | [ ]  | C2  | [Advanced search and saved searches](#c2-advanced-search-and-saved-searches)       | P1       | C1 for organization filters  | L      | Planned | —                                                                                                                                                                            |
@@ -173,13 +173,13 @@ A person can browse a nested folder, pin one image, find a second in Wall, compa
 
 ### B1 Gallery customization
 
-- [ ] Add a compact display menu near search. Include a labeled thumbnail size slider, reset, optional overlay fields and layout choice. Keep the view switcher in the sidebar.
-- [ ] Persist preferences per browser and per view where appropriate. Use current sizes and layout as defaults. Clamp invalid values and keep the gallery usable if storage is unavailable.
-- [ ] Collapse the desktop sidebar to an icon rail with labels on focus and hover. Preserve the existing mobile rail, active view indicator, theme control and folder access.
-- [ ] Keep search and active filters accessible during long scrolls. Limit sticky content on phones. Ensure focused tiles and the selection bar are never obscured.
-- [ ] Offer optional model, dimensions and favorite overlays. Source summaries from the page response and index. Avoid fetching details for every card. Preserve video indicators and keep Wall uncluttered by default.
-- [ ] Prototype an optional aspect-ratio-preserving masonry layout for Wall. Reserve space using indexed dimensions and fall back to a regular tile when dimensions are unknown. Keep DOM and keyboard navigation in result order.
-- [ ] Test resizing during pagination, scroll restoration on Back and changing density with an open selection. Defer masonry if it disrupts newest-first browsing or causes large layout shifts.
+- [x] Add a compact display menu near search. Include a labeled thumbnail size slider, reset, optional overlay fields and layout choice. Keep the view switcher in the sidebar.
+- [x] Persist preferences per browser and per view where appropriate. Use current sizes and layout as defaults. Clamp invalid values and keep the gallery usable if storage is unavailable.
+- [x] Collapse the desktop sidebar to an icon rail with labels on focus and hover. Preserve the existing mobile rail, active view indicator, theme control and folder access.
+- [x] Keep search and active filters accessible during long scrolls. Limit sticky content on phones. Ensure focused tiles and the selection bar are never obscured.
+- [x] Offer optional model, dimensions and favorite overlays. Source summaries from the page response and index. Avoid fetching details for every card. Preserve video indicators and keep Wall uncluttered by default.
+- [x] Prototype an optional aspect-ratio-preserving masonry layout for Wall. Reserve space using indexed dimensions and fall back to a regular tile when dimensions are unknown. Keep DOM and keyboard navigation in result order.
+- [x] Test resizing during pagination, scroll restoration on Back and changing density with an open selection. Defer masonry if it disrupts newest-first browsing or causes large layout shifts.
 
 **Acceptance** — Change density, collapse the sidebar, reload and reset. Preferences survive reload and reset restores today's defaults. No horizontal overflow at 320 CSS pixels. A network trace shows no new per-card details calls.
 

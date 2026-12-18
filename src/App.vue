@@ -6,6 +6,7 @@ import {
   Folders,
   Images,
   Heart,
+  PanelLeft,
   LayoutGrid,
   Info,
   Layers2,
@@ -28,6 +29,8 @@ import {
 import GenerationFilters from "./components/GenerationFilters.vue";
 import MediaCard from "./components/MediaCard.vue";
 import MediaPreview from "./components/MediaPreview.vue";
+import DisplayMenu from "./components/DisplayMenu.vue";
+import { useDisplay } from "./display";
 import Comparison from "./components/Comparison.vue";
 import { checkItems, useSelection } from "./selection";
 import { provideFavorites } from "./favorites";
@@ -54,6 +57,10 @@ const route = ref(readLocation());
 const folders = ref<Folder[]>([]);
 const rootFolders = ref<Folder[]>([]);
 const media = ref<MediaItem[]>([]);
+const { wall, layout, collapsed, size, hearts } = useDisplay(
+  computed(() => route.value.view),
+  media,
+);
 const libraryId = ref("");
 const { selected, notice, toggle, clear, selectLoaded, reconcile } = useSelection(media);
 const pins = ref<MediaItem[]>([]);
@@ -143,6 +150,7 @@ function folderHref(folder: string, view = route.value.view, filters = route.val
 function navigate(folder: string, view = route.value.view, filters = route.value.filters) {
   const href = folderHref(folder, view, filters);
   if (location.pathname + location.search === href) return;
+  rememberScroll();
   history.pushState(null, "", href);
   route.value = readLocation();
 }
@@ -320,7 +328,19 @@ async function loadMore() {
   }
 }
 
+let restoring = false;
+let scrollTimer: number | undefined;
+function rememberScroll() {
+  window.clearTimeout(scrollTimer);
+  if (!loading.value && !restoring)
+    history.replaceState({ top: window.scrollY, count: media.value.length }, "");
+}
+function savePosition() {
+  window.clearTimeout(scrollTimer);
+  scrollTimer = window.setTimeout(rememberScroll, 160);
+}
 function restoreLocation() {
+  window.clearTimeout(scrollTimer);
   route.value = readLocation();
 }
 
@@ -338,6 +358,8 @@ function openPreview(item: MediaItem) {
 }
 
 onMounted(() => {
+  history.scrollRestoration = "manual";
+  window.addEventListener("scroll", savePosition);
   window.addEventListener("popstate", restoreLocation);
   visibility = new IntersectionObserver(
     (entries) => {
@@ -350,6 +372,9 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener("scroll", savePosition);
+  window.clearTimeout(scrollTimer);
+  history.scrollRestoration = "auto";
   window.removeEventListener("popstate", restoreLocation);
   visibility?.disconnect();
   request?.abort();
@@ -357,11 +382,30 @@ onUnmounted(() => {
   window.clearTimeout(statusTimer);
 });
 
-watch(route, () => {
+watch(route, async (current) => {
   clear(false);
   comparing.value = false;
+  const position = history.state;
+  restoring = !!position?.top;
   window.scrollTo({ top: 0 });
-  void loadFolder();
+  await loadFolder();
+  if (route.value !== current || !restoring) return;
+  while (
+    next.value &&
+    media.value.length < position.count &&
+    !loadingMore.value &&
+    !loadMoreError.value
+  ) {
+    await loadMore();
+    if (route.value !== current) return;
+  }
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (route.value !== current) return;
+      window.scrollTo(0, position.top);
+      restoring = false;
+    }),
+  );
 });
 watch(previewIndex, (index) => {
   if (index < 0 && refreshAfterPreview) void loadFolder();
@@ -378,7 +422,11 @@ watch(
 
 <template>
   <a class="skip-link" href="#library-content">Skip to library</a>
-  <div class="app-layout">
+  <div
+    class="app-layout"
+    :class="{ collapsed, 'hide-hearts': !hearts }"
+    :style="{ '--density': size / 100 }"
+  >
     <aside class="sidebar" aria-label="Gallery sidebar">
       <a
         class="brand"
@@ -440,6 +488,14 @@ watch(
       </nav>
 
       <div class="sidebar-footer">
+        <button
+          class="theme-toggle collapse-button"
+          :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+          :title="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+          @click="collapsed = !collapsed"
+        >
+          <PanelLeft :size="17" /><span>Collapse sidebar</span>
+        </button>
         <ThemeToggle />
       </div>
     </aside>
@@ -488,7 +544,7 @@ watch(
         </div>
       </div>
 
-      <FavoriteError v-if="!preview" />
+      <FavoriteError v-if="!preview && !comparing" />
       <p v-if="route.filters.favorite" class="item-count">
         Favorites are shared across this library.
       </p>
@@ -497,7 +553,8 @@ watch(
         :filters="route.filters"
         :status="indexStatus"
         @change="updateFilters"
-      />
+        ><DisplayMenu :is-wall="route.view === 'wall'"
+      /></GenerationFilters>
 
       <div v-if="loading" class="notice" role="status">
         <span class="loading loading-spinner loading-sm" aria-hidden="true"></span> Loading library…
@@ -586,9 +643,13 @@ watch(
           v-if="route.view === 'wall' && media.length"
           aria-label="Media wall"
           class="media-wall"
+          :ref="(element) => (wall = element as HTMLElement)"
+          :class="{ masonry: layout }"
+          :style="{ height: layout?.height }"
         >
           <MediaCard
-            v-for="item in media"
+            v-for="(item, index) in media"
+            :style="layout?.cells[index]"
             :key="item.path"
             :item="item"
             :selected="selected.has(item.path)"

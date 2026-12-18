@@ -15,13 +15,18 @@ import { mediaInspection, mediaVersion } from "./metadata";
 import { videoCapabilities } from "./video";
 
 // Bump when changes to normalization affect persisted search fields or facets.
-const parserVersion = 6;
+const parserVersion = 7;
 const batchSize = 24;
 const concurrentReaders = 4;
 
 type Bindings = Record<string, string | number | null>;
 type PendingMedia = { path: string; name: string; kind: MediaItem["kind"]; file_version: string };
-type IndexedMedia = PendingMedia & { generation: GenerationDetails | null; failed: boolean };
+type IndexedMedia = PendingMedia & {
+  width?: number;
+  height?: number;
+  generation: GenerationDetails | null;
+  failed: boolean;
+};
 
 function facetValues(generation: GenerationDetails) {
   const rows: [FacetKind, string][] = [];
@@ -185,6 +190,11 @@ export function openGenerationIndex(db: Database) {
         generation?.textInputs.join("\n") ?? "",
         generation?.workflow?.title ?? null,
         JSON.stringify({
+          width: row.width,
+          height: row.height,
+          model: generation?.models.find((m) =>
+            ["Checkpoint", "Diffusion model", "Model"].includes(m.kind),
+          )?.name,
           passes: generation?.passes ?? [],
           extra: generation?.extraSettings ?? [],
         }),
@@ -208,7 +218,13 @@ export function openGenerationIndex(db: Database) {
     );
     const after = await stat(current).catch(() => null);
     if (!after?.isFile() || mediaVersion(after) !== row.file_version) return null;
-    return { ...row, generation: inspection?.details.generation ?? null, failed: !inspection };
+    return {
+      ...row,
+      width: inspection?.details.width,
+      height: inspection?.details.height,
+      generation: inspection?.details.generation ?? null,
+      failed: !inspection,
+    };
   }
 
   let scheduledRoot: string | undefined;

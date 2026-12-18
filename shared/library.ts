@@ -26,6 +26,9 @@ export interface FavoriteChange {
   favorite: boolean;
 }
 export interface GalleryItem extends MediaItem {
+  width?: number | null;
+  height?: number | null;
+  model?: string | null;
   favorite: boolean;
   revision: string;
 }

@@ -345,7 +345,12 @@ export async function openLibrary(source: string | undefined, storage: string) {
     const order = wall ? "modified DESC, path" : "folder, modified DESC, path";
     const items = db
       .query<GalleryItem, Record<string, string | number | null>>(`
-      SELECT path, name, folder, kind, modified, bytes, file_version AS revision, ${favoriteMatch} AS favorite FROM media WHERE ${predicate.sql}
+      SELECT path, name, folder, kind, modified, bytes, file_version AS revision, ${favoriteMatch} AS favorite,
+      json_extract(summary.settings,'$.width') AS width,
+      json_extract(summary.settings,'$.height') AS height,
+      json_extract(summary.settings,'$.model') AS model
+      FROM media LEFT JOIN (SELECT path AS summary_path,settings FROM generation_metadata) summary
+      ON summary.summary_path=media.path WHERE ${predicate.sql}
       AND ${untilCursor}
       ORDER BY ${order} LIMIT $limit
     `)

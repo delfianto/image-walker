@@ -193,3 +193,12 @@ Open **Sampling** to see changed settings. Turn off **Only show differences**
 to include unchanged fields. Missing data is labeled unavailable. Matching
 workflow summaries do not guarantee matching graphs. **Replace** removes
 an image so you can pin another.
+
+## 10. Customize the gallery
+
+Choose **Display settings** beside search. Adjust thumbnail size for the current
+view or show model names and dimensions from the background index. Newly added
+files may need a refresh after indexing finishes. In Wall, **Masonry layout**
+fits images into columns in newest-first order. **Reset** restores the current
+view's size and the shared display options. Use **Collapse sidebar** on desktop
+for more room. Display choices stay in this browser.

@@ -3,7 +3,9 @@ import { FileImage, Play, Check, Eye, Circle } from "@lucide/vue";
 import { ref, watch } from "vue";
 import { mediaUrl, type GalleryItem as MediaItem } from "../../shared/library";
 
+import { displaySettings } from "../display";
 import FavoriteButton from "./FavoriteButton.vue";
+const { model, dimensions } = displaySettings();
 const props = defineProps<{
   item: MediaItem;
   bare?: boolean;
@@ -45,6 +47,15 @@ watch(
           :class="{ 'is-placeholder': failed }"
         >
           <Play aria-hidden="true" :size="failed ? 26 : 15" />
+        </span>
+        <span
+          v-if="(model && item.model) || (dimensions && item.width && item.height)"
+          class="tile-info"
+        >
+          <span v-if="model && item.model">{{ item.model }}</span>
+          <span v-if="dimensions && item.width && item.height"
+            >{{ item.width }} × {{ item.height }}</span
+          >
         </span>
       </span>
       <span v-if="!bare" class="media-name" :title="item.name">{{ item.name }}</span>

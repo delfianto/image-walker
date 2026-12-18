@@ -60,6 +60,11 @@ test("backfills generation facets and full-text search, then invalidates changed
     }
     expect(await indexed()).toMatchObject({ total: 4, indexed: 4, withMetadata: 3, failed: 0 });
     const page = await library.browse("work", "wall", null, false, empty);
+    expect(page.items.find((item) => item.path === "work/a.png")).toMatchObject({
+      width: 12,
+      height: 12,
+      model: "Pine",
+    });
     await library.setFavorites({
       libraryId: page.libraryId,
       items: page.items.filter((item) => item.path === "work/a.png"),
