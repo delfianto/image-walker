@@ -1,3 +1,4 @@
+import { rooted } from "./roots";
 import { facetKinds, rule, token, type Rule } from "./search";
 export type LibraryView = "folders" | "walk" | "wall";
 
@@ -50,8 +51,12 @@ export interface LibraryPage {
 export function mediaUrl(
   action: "thumbnail" | "original" | "details" | "workflow" | "api-graph",
   item: MediaItem,
+  root?: string,
 ) {
-  return `/api/${action}?${new URLSearchParams({ path: item.path, v: `${item.modified}-${item.bytes}` })}`;
+  return rooted(
+    `/api/${action}?${new URLSearchParams({ path: item.path, v: "revision" in item ? String(item.revision) : `${item.modified}-${item.bytes}` })}`,
+    root,
+  );
 }
 
 export interface ExplorerModel extends MediaItem {

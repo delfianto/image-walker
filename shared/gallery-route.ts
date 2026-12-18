@@ -1,3 +1,4 @@
+import { activeRoot } from "./roots";
 import {
   readLibraryView,
   readMediaFilters,
@@ -9,6 +10,7 @@ import {
 const folderPrefix = "/folders";
 
 interface GalleryLocation {
+  root?: string;
   folder: string;
   view: LibraryView;
   filters: MediaFilters;
@@ -32,16 +34,18 @@ export function readGalleryLocation(url: URL): GalleryLocation {
     ? pathname.slice(folderPrefix.length).split("/").filter(Boolean).map(decodeSegment).join("/")
     : (searchParams.get("folder") ?? "");
   return {
+    ...(searchParams.has("root") ? { root: searchParams.get("root")! } : {}),
     folder,
     view: readLibraryView(searchParams.get("view")),
     filters: readMediaFilters(searchParams),
   };
 }
 
-export function galleryHref({ folder, view, filters }: GalleryLocation) {
+export function galleryHref({ folder, view, filters, root = activeRoot }: GalleryLocation) {
   const segments = folder.split("/").filter(Boolean).map(encodeURIComponent);
   const pathname = segments.length ? folderPrefix + "/" + segments.join("/") : "/";
   const query = new URLSearchParams();
+  if (root && root !== "main") query.set("root", root);
   if (view !== "folders") query.set("view", view);
   writeMediaFilters(query, filters);
   return query.size ? pathname + "?" + query : pathname;

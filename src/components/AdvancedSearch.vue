@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { libraryFetch } from "../../shared/roots";
+
 import { onMounted, ref, watch } from "vue";
 import { fields, advanced, expression } from "../../shared/search";
 import { facetKinds, writeMediaFilters, type FacetOption } from "../../shared/library";
@@ -47,7 +49,7 @@ watch(
       writeMediaFilters(params, route.value.filters);
       try {
         const rows: FacetOption[] = await (
-          await fetch("/api/facets?" + params, { signal: controller.signal })
+          await libraryFetch("/api/facets?" + params, { signal: controller.signal })
         ).json();
         if (!controller.signal.aborted) suggestions.value = rows.map((r) => r.name);
       } catch {

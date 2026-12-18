@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { libraryFetch } from "../shared/roots";
+
 import {
   ArrowLeft,
   ChevronRight,
@@ -41,6 +43,7 @@ import { useDisplay } from "./display";
 import { useKeys } from "./review";
 import { provideWorkspace } from "./workspace";
 import Workspace from "./components/Workspace.vue";
+import LibrarySwitcher from "./components/LibrarySwitcher.vue";
 import Comparison from "./components/Comparison.vue";
 import { checkItems, useSelection } from "./selection";
 import { provideFavorites } from "./favorites";
@@ -309,7 +312,7 @@ function pollIndex() {
     const task = new AbortController();
     statusRequest = task;
     try {
-      const response = await fetch("/api/generation-index", { signal: task.signal });
+      const response = await libraryFetch("/api/generation-index", { signal: task.signal });
       if (!response.ok) throw new Error("Index status unavailable");
       indexStatus.value = (await response.json()) as GenerationIndexStatus;
       if (!indexStatus.value.running && filtered.value) {
@@ -336,7 +339,7 @@ async function fetchPage(
   writeMediaFilters(query, filters);
   if (cursor) query.set("cursor", cursor);
   if (refresh) query.set("refresh", "1");
-  const response = await fetch(`/api/library?${query}`, { signal });
+  const response = await libraryFetch(`/api/library?${query}`, { signal });
   if (!response.ok) {
     const result = await response.json().catch(() => null);
     throw new Error(result?.message ?? "The library could not be loaded.");
@@ -547,7 +550,7 @@ watch(
     <aside class="sidebar" aria-label="Gallery sidebar">
       <a
         class="brand"
-        href="/"
+        :href="galleryHref({ folder: '', view: 'folders', filters: { prompt: '', facets: {} } })"
         aria-label="Image Walker home"
         title="Image Walker home"
         @click="followFolder($event, '', 'folders', { prompt: '', facets: {} })"
@@ -556,6 +559,7 @@ watch(
         <span class="brand-name">Image Walker</span>
       </a>
 
+      <LibrarySwitcher />
       <div class="view-toggle" role="group" aria-label="Library view">
         <button
           v-for="view in views"

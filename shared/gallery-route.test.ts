@@ -33,3 +33,8 @@ test("favorites preserve scoped view, prompt and facet choices in gallery links"
   state.filters.favorite = false;
   expect(galleryHref(state)).toBe("/folders/a%20b?view=walk&type=image&q=castle&model=A&model=B");
 });
+
+test("non-default roots survive a folder URL round trip", () => {
+  const url = new URL("http://localhost/folders/My%20photos?root=two&view=wall&favorite=1");
+  expect(galleryHref(readGalleryLocation(url))).toBe(url.pathname + url.search);
+});

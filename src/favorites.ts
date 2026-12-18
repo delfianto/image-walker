@@ -1,3 +1,4 @@
+import { libraryFetch } from "../shared/roots";
 import { inject, provide, ref, type InjectionKey } from "vue";
 import type { GalleryItem, FavoriteChange } from "../shared/library";
 
@@ -27,7 +28,7 @@ export function provideFavorites(
           favorite,
           items: batch.map(({ path, revision }) => ({ path, revision })),
         };
-        const response = await fetch("/api/favorites", {
+        const response = await libraryFetch("/api/favorites", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(change),

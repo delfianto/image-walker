@@ -4,13 +4,16 @@ import { isFolderRoute } from "../shared/gallery-route";
 import { facetKinds, readLibraryView, readMediaFilters } from "../shared/library";
 import { resolve } from "node:path";
 import { resolveCivitaiHashes } from "./civitai";
-import { LibraryError, openLibrary } from "./library";
+import { registry } from "./roots";
+import { LibraryError } from "./library";
 import { mediaInspection } from "./metadata";
 import { videoCapabilities } from "./video";
 
-const library = await openLibrary(
+const libraries = await registry(
   process.env.IMAGE_WALKER_LIBRARY,
   resolve(process.env.IMAGE_WALKER_DATA ?? ".data"),
+  process.env.IMAGE_WALKER_LIBRARIES,
+  process.env.IMAGE_WALKER_LIBRARY_NAME,
 );
 const dist = resolve(import.meta.dir, "../dist");
 const cache = { "Cache-Control": "private, max-age=3600" };
@@ -51,6 +54,11 @@ const server = Bun.serve({
   async fetch(request) {
     const { pathname, searchParams } = new URL(request.url);
     try {
+      if (pathname === "/api/roots" && (request.method === "GET" || request.method === "HEAD"))
+        return Response.json(libraries.roots);
+      const library = await libraries.get(
+        pathname.startsWith("/api/") ? (searchParams.get("root") ?? "main") : "main",
+      );
       if (pathname === "/api/workspace" && request.method === "POST")
         return Response.json(await library.workspace(await readJson(request)));
       if (pathname === "/api/favorites") {

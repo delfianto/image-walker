@@ -132,3 +132,30 @@ with overwriting disabled. It does not queue a generation. No source image
 or separate API graph is attached. The limit is 4 MiB with an eight-second
 timeout. If the outcome is unclear, check the destination before retrying.
 Use the original workflow download when this endpoint is unsupported.
+
+## Multiple libraries
+
+`IMAGE_WALKER_LIBRARY` stays the default library. Existing bookmarks and
+`IMAGE_WALKER_DATA/library.sqlite` still point to it. To add another root,
+set these optional variables and restart the server.
+
+```sh
+IMAGE_WALKER_LIBRARY_NAME=Studio
+IMAGE_WALKER_LIBRARIES='[{"key":"archive","name":"Archive","path":"/mnt/archive"}]'
+```
+
+Additional keys start with a lowercase letter and contain up to 48 lowercase
+letters, digits, underscores or hyphens. The key `main` is reserved. Use
+distinct names, stable keys and non-overlapping absolute paths outside the
+data directory. Mount additional media read-only when using a container.
+Removing an entry leaves its database and thumbnails under
+`IMAGE_WALKER_DATA/libraries/<key>`. Restore the same key and path to recover
+its annotations. Back up the entire data directory, including those folders.
+
+The sidebar switches libraries with a new page load. An additional library
+uses `?root=archive` in URLs. **Search all** is a read-only preview of up to
+60 matches across available roots, sorted by modification time descending,
+then library key and path. It supports prompt search and links to the
+containing folders. Each library's main gallery retains its own pagination,
+favorites, pins and filters. All configured libraries are visible to every
+client. The selector is not an access control. Keep the server local.

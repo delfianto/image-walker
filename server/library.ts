@@ -46,11 +46,18 @@ function preferredCover(candidate: MediaItem, current: MediaItem | null) {
   return candidate.modified > current.modified;
 }
 
-function readCursor(value: string | null): Cursor | null {
+function readCursor(value: string | null, id: string): Cursor | null {
   if (!value) return null;
   try {
-    const { folder, modified, path } = JSON.parse(Buffer.from(value, "base64url").toString());
-    if (typeof folder === "string" && typeof path === "string" && Number.isFinite(modified)) {
+    const { folder, modified, path, libraryId } = JSON.parse(
+      Buffer.from(value, "base64url").toString(),
+    );
+    if (
+      libraryId === id &&
+      typeof folder === "string" &&
+      typeof path === "string" &&
+      Number.isFinite(modified)
+    ) {
       return { folder, modified, path };
     }
   } catch {
@@ -340,7 +347,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
   ): Promise<LibraryPage> {
     await ensureCurrent(refresh);
     if (!findFolder.get(folder)) throw new LibraryError("This folder could not be found.", 404);
-    const cursor = readCursor(cursorValue);
+    const cursor = readCursor(cursorValue, libraryId());
     if (cursorValue && !cursor) throw new LibraryError("This page could not be loaded.", 400);
     const filtered = hasMediaFilters(filters);
     const predicate = mediaPredicate(folder, view !== "folders" || filtered, filters);
@@ -385,6 +392,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
       hasNext && last
         ? Buffer.from(
             JSON.stringify({
+              libraryId: libraryId(),
               folder: last.folder,
               modified: last.modified,
               path: last.path,

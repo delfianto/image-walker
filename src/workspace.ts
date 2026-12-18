@@ -1,3 +1,4 @@
+import { libraryFetch } from "../shared/roots";
 import { useReview } from "./review";
 import { inject, provide, ref, type InjectionKey, type Ref } from "vue";
 import type { GalleryItem, MediaFilters, LibraryView } from "../shared/library";
@@ -28,7 +29,7 @@ export function provideWorkspace(
     fields: Record<string, unknown> = {},
     signal?: AbortSignal,
   ): Promise<T> {
-    const response = await fetch("/api/workspace", {
+    const response = await libraryFetch("/api/workspace", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...fields, action, libraryId: id.value }),

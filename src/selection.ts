@@ -1,3 +1,4 @@
+import { libraryFetch } from "../shared/roots";
 import { onMounted, onUnmounted, reactive, ref, type Ref } from "vue";
 import type { GalleryItem } from "../shared/library";
 
@@ -7,7 +8,7 @@ export async function checkItems(items: GalleryItem[], libraryId: string, signal
     const batch = items.slice(i, i + 50);
     const params = new URLSearchParams();
     for (const item of batch) params.append("path", item.path);
-    const response = await fetch("/api/revisions?" + params, { signal });
+    const response = await libraryFetch("/api/revisions?" + params, { signal });
     if (!response.ok) throw new Error("Could not check selected files. Try refreshing.");
     const data = await response.json();
     batch.forEach((item, index) => {

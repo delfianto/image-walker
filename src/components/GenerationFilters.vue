@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { libraryFetch } from "../../shared/roots";
+
 import { ListFilter, Search, X } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import {
@@ -98,7 +100,7 @@ watch(
         });
         writeMediaFilters(query, { ...props.filters, facets: draft.value });
         try {
-          const response = await fetch(`/api/facets?${query}`, { signal: task.signal });
+          const response = await libraryFetch(`/api/facets?${query}`, { signal: task.signal });
           if (!response.ok) throw new Error("Filters unavailable");
           options.value = (await response.json()) as FacetOption[];
         } catch {
