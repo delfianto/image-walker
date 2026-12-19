@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { libraryFetch } from "../../shared/roots";
 
-import { ListFilter, Search, X } from "@lucide/vue";
+import {
+  Folders,
+  Heart,
+  Layers2,
+  LayoutGrid,
+  ListFilter,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import {
   facetKinds,
@@ -10,7 +19,10 @@ import {
   type FacetOption,
   type GenerationIndexStatus,
   type MediaFilters,
+  type MediaGalleryView,
 } from "../../shared/library";
+import { useNavigation } from "../navigation";
+import { useWorkspace } from "../workspace";
 
 const props = defineProps<{
   folder: string;
@@ -32,6 +44,19 @@ const mediaTypes = [
   { label: "Images", kind: "image" },
   { label: "Videos", kind: "video" },
 ] as const;
+
+const galleryModes: ReadonlyArray<{
+  value: MediaGalleryView;
+  label: string;
+  icon: typeof Folders;
+}> = [
+  { value: "folders", label: "Folders", icon: Folders },
+  { value: "walk", label: "Feed", icon: Layers2 },
+  { value: "wall", label: "Wall", icon: LayoutGrid },
+];
+
+const { route, navigate, toggleFavorites } = useNavigation();
+const { open: openWorkspacePanel } = useWorkspace();
 
 const prompt = ref(props.filters.prompt);
 const dialog = ref<HTMLDialogElement | null>(null);
@@ -169,7 +194,6 @@ function apply() {
 <template>
   <div class="generation-controls">
     <div class="generation-toolbar">
-      <slot />
       <form
         class="prompt-search"
         role="search"
@@ -181,7 +205,7 @@ function apply() {
           id="prompt-search"
           v-model="prompt"
           type="search"
-          placeholder="Search prompts"
+          placeholder="Search prompts…"
           maxlength="240"
           @search="!prompt && searchPrompts()"
         />
@@ -191,18 +215,29 @@ function apply() {
           aria-label="Search prompts"
           title="Search prompts"
         >
-          <Search :size="16" />
+          <Search :size="15" />
+        </button>
+        <button
+          class="btn btn-ghost btn-sm btn-square prompt-advanced-btn"
+          type="button"
+          aria-label="Advanced search and saved queries"
+          title="Advanced search and saved queries"
+          @click="openWorkspacePanel('Advanced search')"
+        >
+          <SlidersHorizontal :size="15" />
         </button>
       </form>
+
       <button
         class="btn btn-sm filter-trigger"
         type="button"
         aria-haspopup="dialog"
         @click="showFilters"
       >
-        <ListFilter :size="16" /> Filters
+        <ListFilter :size="15" /> Filters
         <span v-if="selected.length">({{ selected.length }})</span>
       </button>
+
       <div class="media-type-toggle" role="group" aria-label="Media type">
         <button
           v-for="type in mediaTypes"
@@ -214,10 +249,39 @@ function apply() {
           {{ type.label }}
         </button>
       </div>
+
+      <button
+        type="button"
+        class="btn btn-sm favorite-pill"
+        :aria-pressed="!!filters.favorite"
+        title="Filter to favorites"
+        @click="toggleFavorites"
+      >
+        <Heart :size="14" :fill="filters.favorite ? 'currentColor' : 'none'" aria-hidden="true" />
+        <span>Favorites</span>
+      </button>
+
       <span v-if="status?.running" class="index-progress" role="status">
-        Indexing media metadata · {{ status.indexed.toLocaleString() }} of
-        {{ status.total.toLocaleString() }}
+        Indexing · {{ status.indexed.toLocaleString() }} / {{ status.total.toLocaleString() }}
       </span>
+
+      <div class="gallery-toolbar-right">
+        <div class="media-type-toggle gallery-mode-switch" role="group" aria-label="Gallery layout">
+          <button
+            v-for="mode in galleryModes"
+            :key="mode.value"
+            type="button"
+            :aria-pressed="route.view === mode.value"
+            :aria-label="`${mode.label} view`"
+            :title="`${mode.label} view`"
+            @click="navigate(route.folder, mode.value)"
+          >
+            <component :is="mode.icon" :size="14" aria-hidden="true" />
+            <span>{{ mode.label }}</span>
+          </button>
+        </div>
+        <slot />
+      </div>
     </div>
     <div
       v-if="

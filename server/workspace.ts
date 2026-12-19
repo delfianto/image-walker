@@ -5,8 +5,9 @@ import { visualJobs } from "./visual";
 import { promptStore } from "./prompts";
 import { favoriteMatch, membershipValue, ratingValue } from "./generation-index";
 import { analytics } from "./analytics";
-import { inventory } from "./models";
-import { scope, models } from "./explore";
+import { comfyViewMetadata } from "./comfy";
+import { inventory, readLocalSafetensorsHeader } from "./models";
+import { catalogModels, models, scope } from "./explore";
 import { LibraryError } from "./library";
 
 export function invalid(message = "Invalid library request."): never {
@@ -210,6 +211,17 @@ export function openWorkspace(
     }
     if (input.action === "similarity") return similarity(id, input);
     if (input.action === "duplicates") return duplicates(id, input);
+    if (input.action === "folderTree") {
+      return db
+        .query<{ path: string; name: string; parent: string; count: number }, []>(
+          `SELECT f.path, f.name, coalesce(f.parent, '') AS parent, p.count
+           FROM folders f
+           JOIN folder_previews p ON p.path = f.path
+           WHERE f.path <> ''
+           ORDER BY f.name COLLATE NOCASE, f.path`,
+        )
+        .all();
+    }
     if (input.action === "analytics") return analytics(db, scope(input));
     if (input.action === "inventory") {
       const row = db
@@ -221,6 +233,15 @@ export function openWorkspace(
       return inventory(row);
     }
     if (input.action === "models") return models(db, input);
+    if (input.action === "modelCatalog") return catalogModels(db, input);
+    if (input.action === "modelMetadata") {
+      const folder = text(input.comfyFolder, 64);
+      const filename = text(input.filename, 512);
+      const info =
+        (await comfyViewMetadata(folder, filename)) ??
+        (await readLocalSafetensorsHeader(folder, filename));
+      return { info };
+    }
     return change.immediate(id, input);
   };
 }

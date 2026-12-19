@@ -22,6 +22,8 @@ import {
   openGenerationIndex,
 } from "./generation-index";
 import { mediaInspection, mediaVersion } from "./metadata";
+import { resolveModelPreviewFile } from "./models";
+import { comfyRemotePreview } from "./comfy";
 import { videoCapabilities, videoPoster } from "./video";
 
 const images = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif", ".tiff", ".tif"]);
@@ -532,5 +534,52 @@ export async function openLibrary(source: string | undefined, storage: string) {
     return job;
   }
 
-  return { workspace, setFavorites, revisions, browse, facets, indexStatus, original, thumbnail };
+  async function modelPreview(
+    comfyFolder: string,
+    relativeFile: string,
+  ): Promise<{ file: string } | { bytes: ArrayBuffer; contentType: string }> {
+    const localFile = await resolveModelPreviewFile(comfyFolder, relativeFile);
+    if (localFile) {
+      const info = await stat(localFile);
+      const hash = createHash("sha256")
+        .update(JSON.stringify(["model-preview-v1", localFile, mediaVersion(info), 480, 80]))
+        .digest("hex");
+      const destination = join(cachePath, `${hash}.webp`);
+      let job = pending.get(destination);
+      if (!job) {
+        const syntheticItem: MediaItem = {
+          path: relativeFile,
+          name: relativeFile,
+          folder: comfyFolder,
+          kind: "image",
+          modified: info.mtimeMs,
+          bytes: info.size,
+        };
+        job = buildThumbnail(localFile, syntheticItem, destination)
+          .catch(() => {
+            throw new LibraryError("Model preview could not be opened.", 422);
+          })
+          .finally(() => {
+            pending.delete(destination);
+          });
+        pending.set(destination, job);
+      }
+      return { file: await job };
+    }
+    const remote = await comfyRemotePreview(comfyFolder, relativeFile);
+    if (remote) return remote;
+    throw new LibraryError("No preview image is available for this model.", 404);
+  }
+
+  return {
+    workspace,
+    setFavorites,
+    revisions,
+    browse,
+    facets,
+    indexStatus,
+    original,
+    thumbnail,
+    modelPreview,
+  };
 }

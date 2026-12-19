@@ -18,14 +18,53 @@ export function promptStore(
     if (action === "listPrompts") {
       const q = String(input.q ?? "").slice(0, 240),
         tag = String(input.tag ?? "").slice(0, 80);
+      const limit = Number(input.limit) === 36 ? 37 : 21;
       const rows = db
         .query<
-          { path: string; version: string },
-          [string, string, string, string, number]
-        >(`SELECT id,title,notes,tags,path,version,workflow IS NOT NULL AS copied FROM prompts
-   WHERE library_id=? AND instr(lower(title||notes||tags||settings),lower(?))>0 AND (?='' OR ? IN (SELECT value FROM json_each(tags))) ORDER BY created DESC,id LIMIT 21 OFFSET ?`)
-        .all(id, q, tag, tag, Number(input.offset) || 0);
-      return rows.map(({ path, version, ...row }) => ({ ...row, item: resolve(path, version) }));
+          {
+            id: string;
+            title: string;
+            notes: string;
+            tags: string;
+            path: string;
+            version: string;
+            copied: number;
+            created: number;
+            settings: string;
+          },
+          [string, string, string, string, number, number]
+        >(`SELECT id,title,notes,tags,path,version,workflow IS NOT NULL AS copied,created,settings FROM prompts
+   WHERE library_id=? AND instr(lower(title||notes||tags||settings),lower(?))>0 AND (?='' OR ? IN (SELECT value FROM json_each(tags))) ORDER BY created DESC,id LIMIT ? OFFSET ?`)
+        .all(id, q, tag, tag, limit, Number(input.offset) || 0);
+      return rows.map(({ path, version, settings, ...row }) => {
+        let promptPreview = "";
+        let fullPrompt = "";
+        let modelName: string | null = null;
+        try {
+          const parsed = JSON.parse(settings) as {
+            positive?: string[];
+            textInputs?: string[];
+            models?: Array<{ kind?: string; name?: string; linkName?: string }>;
+          };
+          const lines = parsed.positive?.length ? parsed.positive : (parsed.textInputs ?? []);
+          fullPrompt = lines.join("\n");
+          promptPreview = fullPrompt.slice(0, 500);
+          const primary =
+            parsed.models?.find((m) =>
+              ["Checkpoint", "Diffusion model", "Model"].includes(m.kind ?? ""),
+            ) ?? parsed.models?.[0];
+          modelName = primary?.linkName ?? primary?.name ?? null;
+        } catch {
+          // Keep empty summary if legacy JSON is unreadable.
+        }
+        return {
+          ...row,
+          promptPreview,
+          fullPrompt,
+          modelName,
+          item: resolve(path, version),
+        };
+      });
     }
     if (action === "readPrompt") {
       const row = db

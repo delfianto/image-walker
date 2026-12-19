@@ -15,7 +15,17 @@ export function useDisplay(view: Ref<LibraryView>, items: Ref<GalleryItem[]>) {
   const hearts = preference<boolean>("hearts", true);
   const density = (key: string) =>
     preference<number>("density." + key, 100, (n) => n >= 75 && n <= 200);
-  const sizes = { folders: density("folders"), wall: density("wall"), walk: density("walk") };
+  const sizes: Record<LibraryView, Ref<number>> = {
+    folders: density("folders"),
+    wall: density("wall"),
+    walk: density("walk"),
+    collections: density("collections"),
+    history: density("history"),
+    models: density("models"),
+    prompts: density("prompts"),
+    duplicates: density("duplicates"),
+    analytics: density("analytics"),
+  };
   const size = computed({
     get: () => sizes[view.value].value,
     set: (v) => {

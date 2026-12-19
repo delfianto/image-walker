@@ -1,9 +1,29 @@
 import { rooted } from "./roots";
 import { facetKinds, rule, token, type Rule } from "./search";
-export type LibraryView = "folders" | "walk" | "wall";
+export type MediaGalleryView = "folders" | "walk" | "wall";
+export type LibraryView =
+  | MediaGalleryView
+  | "collections"
+  | "history"
+  | "models"
+  | "prompts"
+  | "duplicates"
+  | "analytics";
+
+const validViews = new Set<string>([
+  "folders",
+  "walk",
+  "wall",
+  "collections",
+  "history",
+  "models",
+  "prompts",
+  "duplicates",
+  "analytics",
+]);
 
 export function readLibraryView(value: string | null): LibraryView {
-  return value === "walk" || value === "wall" ? value : "folders";
+  return value && validViews.has(value) ? (value as LibraryView) : "folders";
 }
 
 export interface MediaItem {
@@ -20,6 +40,13 @@ export interface Folder {
   name: string;
   count: number;
   cover: MediaItem | null;
+}
+
+export interface FolderTreeNode {
+  path: string;
+  name: string;
+  parent: string;
+  count: number;
 }
 
 export interface FavoriteChange {
@@ -59,9 +86,55 @@ export function mediaUrl(
   );
 }
 
+export function modelPreviewUrl(
+  model: Pick<CatalogModel, "comfyFolder" | "filename" | "fileModified" | "bytes">,
+  root?: string,
+) {
+  if (!model.comfyFolder || !model.filename) return "";
+  return rooted(
+    `/api/model-preview?${new URLSearchParams({
+      folder: model.comfyFolder,
+      file: model.filename,
+      v: `${model.fileModified ?? 0}-${model.bytes ?? 0}`,
+    })}`,
+    root,
+  );
+}
+
+export type ModelKind =
+  | "Checkpoint"
+  | "Diffusion model"
+  | "Model"
+  | "LoRA"
+  | "Embedding"
+  | "ControlNet"
+  | "Upscaler"
+  | "Detector"
+  | "Text encoder"
+  | "VAE";
+
+export function modelFamily(kind: ModelKind): string {
+  return kind === "Checkpoint" || kind === "Diffusion model" || kind === "Model" ? "base" : kind;
+}
+
+export function normalizeModelStem(name: string): string {
+  return name
+    .replaceAll("\\", "/")
+    .replace(/^\/+/, "")
+    .replace(/\.(?:safetensors|ckpt|pt|pth|bin|gguf)$/i, "")
+    .normalize("NFC")
+    .toLowerCase();
+}
+
+export function computeModelKeyHint(model: Pick<GenerationModel, "name" | "hash" | "url">): string {
+  if (model.hash?.trim()) return model.hash.trim().slice(0, 10).toLowerCase();
+  if (model.url?.trim()) return model.url.trim();
+  return normalizeModelStem(model.name);
+}
+
 export interface ExplorerModel extends MediaItem {
   identity: string;
-  model_kind: GenerationModel["kind"];
+  model_kind: ModelKind;
   version?: string;
   hash?: string;
   url?: string;
@@ -70,10 +143,86 @@ export interface ExplorerModel extends MediaItem {
   triggers: string;
   filename: string;
 }
+
+export interface CatalogModel {
+  identity: string;
+  kind: ModelKind;
+  name: string;
+  displayName: string;
+  filename?: string | null;
+  comfyFolder?: string | null;
+  version?: string | null;
+  baseModel?: string | null;
+  hash?: string | null;
+  sha256?: string | null;
+  url?: string | null;
+  provider?: "civitai" | "huggingface" | "other" | null;
+  triggers: string[];
+  tags: string[];
+  notes?: string | null;
+  bytes?: number | null;
+  fileModified?: number | null;
+  installed: boolean;
+  onDisk: boolean;
+  inComfy: boolean;
+  hasPreview: boolean;
+  cover?: MediaItem | null;
+  amount: number;
+  totalAmount: number;
+  inferred: number;
+  lastUsed?: number | null;
+}
+
+export interface ComfyDevice {
+  name: string;
+  vramTotal: number;
+  vramFree: number;
+}
+
+export interface ComfyStatus {
+  configured: boolean;
+  online: boolean;
+  url: string | null;
+  version?: string;
+  devices?: ComfyDevice[];
+}
+
+export interface SafetensorsInfo {
+  source: "comfy" | "local";
+  architecture?: string;
+  title?: string;
+  resolution?: string;
+  rank?: string;
+  alpha?: string;
+  precision?: string;
+  baseModelName?: string;
+  steps?: string;
+  epochs?: string;
+  trainImages?: string;
+  software?: string;
+  autoV3Hash?: string;
+  topTags: { tag: string; count: number }[];
+  raw: Record<string, string>;
+}
+
+export interface ModelsCatalogResponse {
+  comfy: ComfyStatus;
+  models: CatalogModel[];
+  architectures: string[];
+  kinds: ModelKind[];
+  counts: {
+    all: number;
+    installed: number;
+    used: number;
+    missing: number;
+  };
+}
+
 export interface GenerationModel {
   triggers?: string[];
+  baseModel?: string;
   album?: boolean;
-  kind: "Checkpoint" | "Diffusion model" | "Model" | "LoRA" | "Text encoder" | "VAE";
+  kind: ModelKind;
   name: string;
   strength?: string;
   hash?: string;

@@ -1,50 +1,244 @@
 <script setup lang="ts">
 import {
-  FolderClosed,
-  Folders,
-  Images,
-  Heart,
-  ChartColumn,
-  Copy,
-  History,
   BookOpen,
   Boxes,
+  ChartColumn,
+  ChevronRight,
+  Copy,
+  FolderClosed,
+  FolderOpen,
+  History,
+  Images,
+  PanelLeft,
   Search,
   Tags,
-  PanelLeft,
-  LayoutGrid,
-  Layers2,
+  X,
 } from "@lucide/vue";
-import type { Folder, GalleryItem } from "../../shared/library";
+import { computed, ref, shallowRef, watch } from "vue";
+import type { Folder, FolderTreeNode, GalleryItem, LibraryView } from "../../shared/library";
 import { displaySettings } from "../display";
-import { useWorkspace } from "../workspace";
 import { useNavigation } from "../navigation";
+import { useWorkspace } from "../workspace";
 import LibrarySwitcher from "./LibrarySwitcher.vue";
 import ThemeToggle from "./ThemeToggle.vue";
 
-defineProps<{ rootFolders: Folder[]; selected: ReadonlyMap<string, GalleryItem> }>();
+const props = defineProps<{
+  rootFolders: Folder[];
+  selected: ReadonlyMap<string, GalleryItem>;
+}>();
+
 const { collapsed } = displaySettings();
-const { open } = useWorkspace();
-const { route, folderHref, followFolder, navigate, toggleFavorites } = useNavigation();
+const { id: libraryId, api, lastMediaView } = useWorkspace();
+const { route, folderHref, followFolder, navigate } = useNavigation();
 
-const views = [
-  { value: "folders", label: "Folders", icon: Folders },
-  { value: "walk", label: "Feed", icon: Layers2 },
-  { value: "wall", label: "Wall", icon: LayoutGrid },
-] as const;
+const isGallery = computed(
+  () =>
+    route.value.view === "folders" || route.value.view === "walk" || route.value.view === "wall",
+);
 
-const tools = [
-  { label: "Advanced search", icon: Search },
-  { label: "Models", icon: Boxes },
-  { label: "Prompts", icon: BookOpen },
-  { label: "Recently viewed", icon: History },
-  { label: "Duplicates", icon: Copy },
-  { label: "Analytics", icon: ChartColumn },
+const targetGalleryView = computed(() =>
+  isGallery.value ? route.value.view : lastMediaView.value,
+);
+
+const navGroups: ReadonlyArray<{
+  heading: string;
+  items: ReadonlyArray<{
+    key: string;
+    label: string;
+    icon: typeof Images;
+    active: () => boolean;
+    go: () => void;
+  }>;
+}> = [
+  {
+    heading: "Browse",
+    items: [
+      {
+        key: "gallery",
+        label: "Gallery",
+        icon: Images,
+        active: () => isGallery.value,
+        go: () => navigate(route.value.folder, targetGalleryView.value),
+      },
+      {
+        key: "collections",
+        label: "Collections",
+        icon: Tags,
+        active: () => route.value.view === ("collections" as LibraryView),
+        go: () => navigate(route.value.folder, "collections"),
+      },
+      {
+        key: "history",
+        label: "Recently viewed",
+        icon: History,
+        active: () => route.value.view === "history",
+        go: () => navigate(route.value.folder, "history"),
+      },
+    ],
+  },
+  {
+    heading: "Studio",
+    items: [
+      {
+        key: "models",
+        label: "Models",
+        icon: Boxes,
+        active: () => route.value.view === "models",
+        go: () => navigate(route.value.folder, "models"),
+      },
+      {
+        key: "prompts",
+        label: "Prompts",
+        icon: BookOpen,
+        active: () => route.value.view === "prompts",
+        go: () => navigate(route.value.folder, "prompts"),
+      },
+    ],
+  },
+  {
+    heading: "Insights",
+    items: [
+      {
+        key: "duplicates",
+        label: "Duplicates",
+        icon: Copy,
+        active: () => route.value.view === "duplicates",
+        go: () => navigate(route.value.folder, "duplicates"),
+      },
+      {
+        key: "analytics",
+        label: "Analytics",
+        icon: ChartColumn,
+        active: () => route.value.view === ("analytics" as LibraryView),
+        go: () => navigate(route.value.folder, "analytics"),
+      },
+    ],
+  },
 ];
+
+// Expandable Directory Tree
+const treeNodes = shallowRef<FolderTreeNode[]>([]);
+const expanded = ref<Set<string>>(new Set());
+const folderQuery = ref("");
+
+async function fetchTree() {
+  if (!libraryId.value) return;
+  try {
+    treeNodes.value = await api<FolderTreeNode[]>("folderTree");
+  } catch {
+    // Fall back to rootFolders below if unavailable.
+  }
+}
+
+watch(
+  [libraryId, () => props.rootFolders.length],
+  ([id]) => {
+    if (id) void fetchTree();
+  },
+  { immediate: true },
+);
+
+// Auto-expand ancestor folders whenever route.folder points inside a nested path
+watch(
+  () => route.value.folder,
+  (current) => {
+    if (!current) return;
+    const parts = current.split("/").filter(Boolean);
+    if (parts.length <= 1) return;
+    const next = new Set(expanded.value);
+    let changed = false;
+    for (let i = 1; i < parts.length; i++) {
+      const ancestor = parts.slice(0, i).join("/");
+      if (!next.has(ancestor)) {
+        next.add(ancestor);
+        changed = true;
+      }
+    }
+    if (changed) expanded.value = next;
+  },
+  { immediate: true },
+);
+
+const effectiveNodes = computed<FolderTreeNode[]>(() => {
+  if (treeNodes.value.length) return treeNodes.value;
+  return props.rootFolders.map((f) => ({
+    path: f.path,
+    name: f.name,
+    parent: "",
+    count: f.count,
+  }));
+});
+
+const childrenByParent = computed(() => {
+  const map = new Map<string, FolderTreeNode[]>();
+  for (const node of effectiveNodes.value) {
+    const list = map.get(node.parent);
+    if (list) list.push(node);
+    else map.set(node.parent, [node]);
+  }
+  return map;
+});
+
+function toggleExpand(path: string) {
+  const next = new Set(expanded.value);
+  if (next.has(path)) next.delete(path);
+  else next.add(path);
+  expanded.value = next;
+}
+
+function selectFolder(event: MouseEvent, node: FolderTreeNode, hasChildren: boolean) {
+  if (hasChildren && !expanded.value.has(node.path)) {
+    const next = new Set(expanded.value);
+    next.add(node.path);
+    expanded.value = next;
+  }
+  followFolder(event, node.path, targetGalleryView.value);
+}
+
+interface VisibleTreeRow {
+  node: FolderTreeNode;
+  depth: number;
+  hasChildren: boolean;
+  isExpanded: boolean;
+}
+
+const visibleTree = computed<VisibleTreeRow[]>(() => {
+  const q = folderQuery.value.trim().toLowerCase();
+  const map = childrenByParent.value;
+
+  if (q) {
+    return effectiveNodes.value
+      .filter((n) => n.path.toLowerCase().includes(q) || n.name.toLowerCase().includes(q))
+      .slice(0, 80)
+      .map((node) => ({
+        node,
+        depth: 0,
+        hasChildren: (map.get(node.path)?.length ?? 0) > 0,
+        isExpanded: false,
+      }));
+  }
+
+  const rows: VisibleTreeRow[] = [];
+  const openSet = expanded.value;
+
+  function walk(parent: string, depth: number) {
+    const children = map.get(parent);
+    if (!children) return;
+    for (const node of children) {
+      const hasChildren = (map.get(node.path)?.length ?? 0) > 0;
+      const isExpanded = hasChildren && openSet.has(node.path);
+      rows.push({ node, depth, hasChildren, isExpanded });
+      if (isExpanded) walk(node.path, depth + 1);
+    }
+  }
+
+  walk("", 0);
+  return rows;
+});
 </script>
 
 <template>
-  <aside class="sidebar" aria-label="Gallery sidebar">
+  <aside class="sidebar" aria-label="Application sidebar">
     <a
       class="brand"
       :href="folderHref('', 'folders', { prompt: '', facets: {} })"
@@ -57,65 +251,105 @@ const tools = [
     </a>
 
     <LibrarySwitcher />
-    <div class="view-toggle" role="group" aria-label="Library view">
-      <button
-        v-for="view in views"
-        :key="view.value"
-        type="button"
-        :aria-label="view.label"
-        :title="view.label"
-        :aria-pressed="route.view === view.value"
-        @click="navigate(route.folder, view.value)"
-      >
-        <component :is="view.icon" :size="17" aria-hidden="true" />
-        <span class="view-label">{{ view.label }}</span>
-      </button>
-      <button
-        aria-label="Favorites"
-        title="Favorites"
-        :aria-pressed="!!route.filters.favorite"
-        @click="toggleFavorites"
-      >
-        <Heart :size="17" /><span class="view-label">Favorites</span>
-      </button>
-      <button
-        aria-label="Organize"
-        title="Tags, ratings and collections"
-        @click="open('Organize', [...selected.values()])"
-      >
-        <Tags :size="17" /><span class="view-label">Organize</span>
-      </button>
-      <button
-        v-for="tool in tools"
-        :key="tool.label"
-        :aria-label="tool.label"
-        :title="tool.label"
-        @click="open(tool.label)"
-      >
-        <component :is="tool.icon" :size="17" /><span class="view-label">{{ tool.label }}</span>
-      </button>
-    </div>
 
-    <nav v-if="rootFolders.length" class="folder-nav" aria-label="Library folders">
+    <nav class="sidebar-nav" aria-label="Primary navigation">
+      <div v-for="group in navGroups" :key="group.heading" class="nav-section">
+        <span class="nav-section-title">{{ group.heading }}</span>
+        <div class="view-toggle">
+          <button
+            v-for="item in group.items"
+            :key="item.key"
+            type="button"
+            :aria-label="item.label"
+            :title="item.label"
+            :aria-pressed="item.active()"
+            @click="item.go()"
+          >
+            <component :is="item.icon" :size="17" aria-hidden="true" />
+            <span class="view-label">{{ item.label }}</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <nav v-if="effectiveNodes.length" class="folder-nav" aria-label="Library folders">
+      <div class="folder-nav-head">
+        <span class="nav-section-title">Folders</span>
+        <button
+          v-if="expanded.size > 0 && !folderQuery"
+          type="button"
+          class="folder-collapse-all"
+          title="Collapse expanded folders"
+          @click="expanded = new Set()"
+        >
+          Collapse
+        </button>
+      </div>
+
+      <div v-if="effectiveNodes.length > 12" class="folder-tree-filter">
+        <Search :size="12" class="folder-filter-icon" aria-hidden="true" />
+        <input
+          v-model="folderQuery"
+          type="search"
+          placeholder="Jump to folder…"
+          aria-label="Jump to folder"
+        />
+        <button
+          v-if="folderQuery"
+          type="button"
+          class="folder-filter-clear"
+          aria-label="Clear folder filter"
+          @click="folderQuery = ''"
+        >
+          <X :size="12" />
+        </button>
+      </div>
+
       <a
+        v-if="!folderQuery"
         class="sidebar-root"
-        :href="folderHref('', 'folders')"
-        :aria-current="!route.folder ? 'page' : undefined"
-        @click="followFolder($event, '', 'folders')"
+        :href="folderHref('', targetGalleryView)"
+        :aria-current="isGallery && !route.folder ? 'page' : undefined"
+        @click="followFolder($event, '', targetGalleryView)"
       >
-        <Images :size="17" /> All folders
+        <Images :size="15" /> <span>All folders</span>
       </a>
-      <ul>
-        <li v-for="folder in rootFolders" :key="folder.path">
+
+      <ul class="folder-tree-list">
+        <li
+          v-for="row in visibleTree"
+          :key="row.node.path"
+          class="folder-tree-row"
+          :style="{ '--tree-depth': row.depth }"
+        >
+          <button
+            v-if="row.hasChildren && !folderQuery"
+            type="button"
+            class="tree-twisty"
+            :aria-expanded="row.isExpanded"
+            :aria-label="`${row.isExpanded ? 'Collapse' : 'Expand'} ${row.node.name}`"
+            @click.stop="toggleExpand(row.node.path)"
+          >
+            <ChevronRight :size="13" :class="{ 'is-open': row.isExpanded }" />
+          </button>
+          <span v-else class="tree-twisty-spacer" aria-hidden="true"></span>
+
           <a
             class="sidebar-folder"
-            :href="folderHref(folder.path, 'folders')"
-            :aria-current="route.folder === folder.path ? 'page' : undefined"
-            :data-active="route.folder.startsWith(folder.path + '/')"
-            :title="folder.name"
-            @click="followFolder($event, folder.path, 'folders')"
+            :href="folderHref(row.node.path, targetGalleryView)"
+            :aria-current="route.folder === row.node.path ? 'page' : undefined"
+            :data-active="route.folder.startsWith(row.node.path + '/')"
+            :title="`${row.node.path} (${row.node.count.toLocaleString()})`"
+            @click="selectFolder($event, row.node, row.hasChildren)"
           >
-            <FolderClosed :size="16" /> <span>{{ folder.name }}</span>
+            <FolderOpen
+              v-if="row.isExpanded || route.folder === row.node.path"
+              :size="15"
+              aria-hidden="true"
+            />
+            <FolderClosed v-else :size="15" aria-hidden="true" />
+            <span class="tree-folder-name">{{ folderQuery ? row.node.path : row.node.name }}</span>
+            <span class="tree-folder-count">{{ row.node.count.toLocaleString() }}</span>
           </a>
         </li>
       </ul>
@@ -123,6 +357,7 @@ const tools = [
 
     <div class="sidebar-footer">
       <button
+        type="button"
         class="theme-toggle collapse-button"
         :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
         :title="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"

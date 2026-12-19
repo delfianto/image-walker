@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   BookmarkPlus,
+  Boxes,
   Send,
   ClipboardCopy,
   Check,
@@ -11,13 +12,23 @@ import {
   PanelRight,
 } from "@lucide/vue";
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { mediaUrl, type MediaDetails, type GalleryItem as MediaItem } from "../../shared/library";
+import {
+  computeModelKeyHint,
+  mediaUrl,
+  type GenerationModel,
+  type MediaDetails,
+  type GalleryItem as MediaItem,
+} from "../../shared/library";
 import { settingsText } from "../settings";
 import { useWorkspace } from "../workspace";
 import GenerationModelName from "./GenerationModelName.vue";
 import PromptText from "./PromptText.vue";
 
-const { open, api } = useWorkspace();
+const { open, openModelInBrowser, api } = useWorkspace();
+const emitCloseAndInspect = (model: GenerationModel) => {
+  document.querySelector<HTMLButtonElement>(".preview-close")?.click();
+  openModelInBrowser(computeModelKeyHint(model));
+};
 const transferMessage = ref("");
 const sending = ref(false);
 async function handoff() {
@@ -54,19 +65,25 @@ let copyTimer: ReturnType<typeof setTimeout> | undefined;
 const rawJson = computed(() => (details.value ? JSON.stringify(details.value, null, 2) : ""));
 const generation = computed(() => details.value?.generation);
 const baseKinds = new Set(["Checkpoint", "Diffusion model", "Model"]);
+const extraKinds = new Set(["Embedding", "ControlNet", "Upscaler"]);
+const assetKinds = new Set(["Text encoder", "VAE", "Detector"]);
 const baseModels = computed(
   () => generation.value?.models.filter((model) => baseKinds.has(model.kind)) ?? [],
 );
 const loraModels = computed(
   () => generation.value?.models.filter((model) => model.kind === "LoRA") ?? [],
 );
-const assetModels = computed(
-  () =>
-    generation.value?.models.filter(
-      (model) => model.kind === "Text encoder" || model.kind === "VAE",
-    ) ?? [],
+const extraModels = computed(
+  () => generation.value?.models.filter((model) => extraKinds.has(model.kind)) ?? [],
 );
-const listedModels = computed(() => [...baseModels.value, ...loraModels.value]);
+const assetModels = computed(
+  () => generation.value?.models.filter((model) => assetKinds.has(model.kind)) ?? [],
+);
+const listedModels = computed(() => [
+  ...baseModels.value,
+  ...loraModels.value,
+  ...extraModels.value,
+]);
 const samplingLabel = computed(() => {
   const passes = generation.value?.passes;
   if (!passes?.length) return "";
@@ -264,10 +281,20 @@ onUnmounted(() => {
                     class="model-kind"
                     >{{ model.kind }}</span
                   >
+                  <span v-if="model.baseModel" class="model-kind">{{ model.baseModel }}</span>
                   <span v-if="model.version" class="model-kind">{{ model.version }}</span>
                   <span v-if="model.hash" class="model-hash" :title="model.hash">{{
                     model.hash
                   }}</span>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-square model-inspect-btn"
+                    :aria-label="`Inspect ${model.linkName || model.name} in Models`"
+                    :title="`Inspect ${model.linkName || model.name} in Models`"
+                    @click="emitCloseAndInspect(model)"
+                  >
+                    <Boxes :size="13" aria-hidden="true" />
+                  </button>
                 </span>
               </li>
               <li v-for="model in loraModels" :key="`lora:${model.name}`">
@@ -280,6 +307,36 @@ onUnmounted(() => {
                   <span v-if="model.hash" class="model-hash" :title="model.hash">{{
                     model.hash
                   }}</span>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-square model-inspect-btn"
+                    :aria-label="`Inspect ${model.linkName || model.name} in Models`"
+                    :title="`Inspect ${model.linkName || model.name} in Models`"
+                    @click="emitCloseAndInspect(model)"
+                  >
+                    <Boxes :size="13" aria-hidden="true" />
+                  </button>
+                </span>
+              </li>
+              <li v-for="model in extraModels" :key="`extra:${model.kind}:${model.name}`">
+                <GenerationModelName :model="model" />
+                <span class="model-meta">
+                  <span class="model-kind"
+                    >{{ model.kind
+                    }}<template v-if="model.version"> · {{ model.version }}</template></span
+                  >
+                  <span v-if="model.hash" class="model-hash" :title="model.hash">{{
+                    model.hash
+                  }}</span>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-square model-inspect-btn"
+                    :aria-label="`Inspect ${model.linkName || model.name} in Models`"
+                    :title="`Inspect ${model.linkName || model.name} in Models`"
+                    @click="emitCloseAndInspect(model)"
+                  >
+                    <Boxes :size="13" aria-hidden="true" />
+                  </button>
                 </span>
               </li>
             </ul>

@@ -13,6 +13,12 @@ import { provideFavorites } from "./favorites";
 import GallerySidebar from "./components/GallerySidebar.vue";
 import GalleryHeader from "./components/GalleryHeader.vue";
 import GalleryResults from "./components/GalleryResults.vue";
+import CollectionsPage from "./components/CollectionsPage.vue";
+import ModelExplorer from "./components/ModelExplorer.vue";
+import PromptLibrary from "./components/PromptLibrary.vue";
+import ReviewHistory from "./components/ReviewHistory.vue";
+import DuplicateReview from "./components/DuplicateReview.vue";
+import Analytics from "./components/Analytics.vue";
 import SelectionBar from "./components/SelectionBar.vue";
 import MediaPreview from "./components/MediaPreview.vue";
 import Comparison from "./components/Comparison.vue";
@@ -50,7 +56,7 @@ const {
   advanceSlide,
 } = viewer;
 
-const { panel, api, review } = provideWorkspace(
+const { panel, api, review, lastMediaView } = provideWorkspace(
   libraryId,
   route,
   navigate,
@@ -63,6 +69,16 @@ const { panel, api, review } = provideWorkspace(
     panel.value = "";
     void openComparison(items);
   },
+);
+
+watch(
+  () => route.value.view,
+  (view) => {
+    if (view === "folders" || view === "walk" || view === "wall") {
+      lastMediaView.value = view;
+    }
+  },
+  { immediate: true },
 );
 
 watch(route, () => {
@@ -148,12 +164,29 @@ useKeys(review.shortcuts, (key, path) => {
       id="library-content"
       tabindex="-1"
       class="main-content"
-      :class="{ 'is-wall': route.view === 'wall' }"
+      :class="{
+        'is-wall': route.view === 'wall',
+        'is-models':
+          route.view === 'collections' ||
+          route.view === 'models' ||
+          route.view === 'prompts' ||
+          route.view === 'history' ||
+          route.view === 'duplicates' ||
+          route.view === 'analytics',
+      }"
       :aria-busy="loading"
     >
       <GalleryHeader :library="library" :show-favorite-error="!preview && !comparing" />
-      <GalleryResults :library="library" :selection="selection" @open="openPreview" />
-      <SelectionBar :selection="selection" :comparison="comparison" />
+      <CollectionsPage v-if="route.view === 'collections'" :library="library" />
+      <ModelExplorer v-else-if="route.view === 'models'" :library="library" />
+      <PromptLibrary v-else-if="route.view === 'prompts'" :library="library" />
+      <ReviewHistory v-else-if="route.view === 'history'" :library="library" />
+      <DuplicateReview v-else-if="route.view === 'duplicates'" :library="library" />
+      <Analytics v-else-if="route.view === 'analytics'" :library="library" />
+      <template v-else>
+        <GalleryResults :library="library" :selection="selection" @open="openPreview" />
+        <SelectionBar :selection="selection" :comparison="comparison" />
+      </template>
     </main>
   </div>
   <Workspace />

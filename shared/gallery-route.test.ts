@@ -38,3 +38,17 @@ test("non-default roots survive a folder URL round trip", () => {
   const url = new URL("http://localhost/folders/My%20photos?root=two&view=wall&favorite=1");
   expect(galleryHref(readGalleryLocation(url))).toBe(url.pathname + url.search);
 });
+
+test("models view preserves folder scope and filters across URL round trips", () => {
+  const url = new URL("http://localhost/folders/arena/1girl?view=models&favorite=1");
+  const parsed = readGalleryLocation(url);
+  expect(parsed.view).toBe("models");
+  expect(parsed.folder).toBe("arena/1girl");
+  expect(galleryHref(parsed)).toBe("/folders/arena/1girl?view=models&favorite=1");
+
+  for (const view of ["collections", "prompts", "history", "duplicates", "analytics"] as const) {
+    const pageUrl = new URL(`http://localhost/?view=${view}`);
+    expect(readGalleryLocation(pageUrl).view).toBe(view);
+    expect(galleryHref(readGalleryLocation(pageUrl))).toBe(`/?view=${view}`);
+  }
+});

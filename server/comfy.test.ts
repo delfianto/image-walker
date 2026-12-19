@@ -1,5 +1,11 @@
 import { test, expect } from "bun:test";
-import { destination, transfer } from "./comfy";
+import {
+  comfyInstalledModels,
+  comfyStatus,
+  comfyViewMetadata,
+  destination,
+  transfer,
+} from "./comfy";
 
 test("workflow handoff sends the exact JSON once and never submits a graph", async () => {
   const requests: { path: string; body: string }[] = [];
@@ -30,6 +36,78 @@ test("workflow handoff sends the exact JSON once and never submits a graph", asy
     await expect(transfer(raw, url)).rejects.toThrow("does not support");
     await expect(transfer(raw, url)).rejects.toThrow("unconfirmed");
     expect(requests).toHaveLength(3);
+  } finally {
+    receiver.stop(true);
+  }
+});
+
+test("reads standard ComfyUI system stats, model lists and safetensors metadata", async () => {
+  const receiver = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(req) {
+      const url = new URL(req.url);
+      if (url.pathname === "/system_stats") {
+        return Response.json({
+          system: { comfyui_version: "0.48.0" },
+          devices: [
+            {
+              name: "cuda:0 NVIDIA GeForce RTX 4080 : cudaMallocAsync",
+              vram_total: 17179869184,
+              vram_free: 15032385536,
+            },
+          ],
+        });
+      }
+      if (url.pathname === "/models") {
+        return Response.json(["checkpoints", "loras"]);
+      }
+      if (url.pathname === "/models/checkpoints") {
+        return Response.json(["base.safetensors"]);
+      }
+      if (url.pathname === "/models/loras") {
+        return Response.json(["krea2\\cinematic.safetensors"]);
+      }
+      if (url.pathname === "/view_metadata/loras") {
+        return Response.json({
+          "modelspec.architecture": "krea2/lora",
+          ss_network_dim: "32",
+          ss_network_alpha: "32",
+          ss_tag_frequency: '{"1":{"portrait":15}}',
+        });
+      }
+      return new Response("not found", { status: 404 });
+    },
+  });
+  try {
+    const origin = receiver.url.origin;
+    const status = await comfyStatus(origin, true);
+    expect(status).toEqual({
+      configured: true,
+      online: true,
+      url: origin,
+      version: "0.48.0",
+      devices: [
+        {
+          name: "NVIDIA GeForce RTX 4080",
+          vramTotal: 17179869184,
+          vramFree: 15032385536,
+        },
+      ],
+    });
+
+    const installed = await comfyInstalledModels(origin, true);
+    expect(installed?.get("checkpoints")).toEqual(["base.safetensors"]);
+    expect(installed?.get("loras")).toEqual(["krea2/cinematic.safetensors"]);
+
+    const meta = await comfyViewMetadata("loras", "krea2/cinematic.safetensors", origin);
+    expect(meta).toMatchObject({
+      source: "comfy",
+      architecture: "krea2/lora",
+      rank: "32",
+      alpha: "32",
+      topTags: [{ tag: "portrait", count: 15 }],
+    });
   } finally {
     receiver.stop(true);
   }

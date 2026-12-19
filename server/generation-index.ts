@@ -13,10 +13,11 @@ import {
 import { prefetchCivitaiModels } from "./civitai";
 import { bucketPredicate } from "./analytics";
 import { mediaInspection, mediaVersion } from "./metadata";
+import { computeModelIdentity, normalizeBaseModel } from "./models";
 import { videoCapabilities } from "./video";
 
 // Bump when changes to normalization affect persisted search fields or facets.
-const parserVersion = 9;
+const parserVersion = 10;
 const batchSize = 24;
 const concurrentReaders = 4;
 
@@ -38,7 +39,13 @@ function facetValues(generation: GenerationDetails) {
 
   for (const model of generation.models) {
     if (model.kind === "LoRA") add("lora", model.name);
-    else if (model.kind !== "Text encoder" && model.kind !== "VAE") add("model", model.name);
+    else if (
+      model.kind === "Checkpoint" ||
+      model.kind === "Diffusion model" ||
+      model.kind === "Model"
+    ) {
+      add("model", model.name);
+    }
   }
   for (const pass of generation.passes) {
     add("sampler", pass.settings.find((setting) => setting.label === "Sampler")?.value);
@@ -224,6 +231,18 @@ export function openGenerationIndex(db: Database) {
       DELETE FROM generation_metadata WHERE path = new.path;
     END;
   `);
+  const indexedModelCols = new Set(
+    db
+      .query<{ name: string }, []>("PRAGMA table_info(indexed_models)")
+      .all()
+      .map((col) => col.name),
+  );
+  if (!indexedModelCols.has("link_name")) {
+    db.exec("ALTER TABLE indexed_models ADD COLUMN link_name TEXT");
+  }
+  if (!indexedModelCols.has("base_model")) {
+    db.exec("ALTER TABLE indexed_models ADD COLUMN base_model TEXT");
+  }
   db.query("DELETE FROM generation_metadata WHERE parser_version <> ?").run(parserVersion);
 
   const indexedKinds = videoCapabilities.probe ? "1" : "m.kind = 'image'";
@@ -278,17 +297,17 @@ export function openGenerationIndex(db: Database) {
         db.query("INSERT INTO image_sizes VALUES(?,?,?)").run(row.path, row.width, row.height);
       if (!generation) continue;
       for (const model of generation.models) {
-        if (["Text encoder", "VAE"].includes(model.kind)) continue;
-        const url = model.url?.startsWith("https://civitai.com/models/") ? model.url : null;
-        const identity = Bun.SHA256.hash(
-          JSON.stringify([
-            model.kind,
-            model.hash?.toLowerCase() ??
-              (url?.includes("modelVersionId=") ? url : [model.name, model.version]),
-          ]),
-          "hex",
+        if (["Text encoder", "VAE", "Detector"].includes(model.kind)) continue;
+        const url = model.url?.startsWith("https://") ? model.url : null;
+        const identity = computeModelIdentity(
+          model.kind,
+          model.name,
+          model.version,
+          model.hash,
+          url,
         );
-        db.query("INSERT OR IGNORE INTO indexed_models VALUES(?,?,?,?,?,?,?,?,?)").run(
+        const baseModel = normalizeBaseModel(model.baseModel, model.name) ?? null;
+        db.query("INSERT OR IGNORE INTO indexed_models VALUES(?,?,?,?,?,?,?,?,?,?,?)").run(
           row.path,
           identity,
           model.kind,
@@ -298,6 +317,8 @@ export function openGenerationIndex(db: Database) {
           url,
           Number(!!model.album),
           JSON.stringify(model.triggers ?? []),
+          model.linkName ?? null,
+          baseModel,
         );
       }
       if (!generation.multipleOutputs)

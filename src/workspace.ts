@@ -2,7 +2,7 @@ import { libraryFetch } from "../shared/roots";
 import { useReview } from "./review";
 import { inject, provide, ref, type InjectionKey, type Ref } from "vue";
 import type { GalleryLocation } from "../shared/gallery-route";
-import type { GalleryItem, MediaFilters, LibraryView } from "../shared/library";
+import type { GalleryItem, MediaFilters, LibraryView, MediaGalleryView } from "../shared/library";
 
 const key: InjectionKey<ReturnType<typeof provideWorkspace>> = Symbol("workspace");
 export function useWorkspace() {
@@ -20,10 +20,40 @@ export function provideWorkspace(
   const targets = ref<GalleryItem[]>([]);
   const error = ref("");
   const busy = ref(false);
+  const focusedModel = ref("");
+  const lastMediaView = ref<MediaGalleryView>("folders");
+  const fullPageViews: Record<string, LibraryView> = {
+    Models: "models",
+    "Recently viewed": "history",
+    Duplicates: "duplicates",
+    Analytics: "analytics",
+    Collections: "collections",
+  };
   function open(name: string, items: GalleryItem[] = []) {
     error.value = "";
     targets.value = items;
+    if (name === "Prompts" && !items.length) {
+      panel.value = "";
+      navigate(route.value.folder, "prompts", route.value.filters);
+      return;
+    }
+    if (name === "Organize" && !items.length) {
+      panel.value = "";
+      navigate(route.value.folder, "collections", route.value.filters);
+      return;
+    }
+    const pageView = fullPageViews[name];
+    if (pageView) {
+      panel.value = "";
+      navigate(route.value.folder, pageView, route.value.filters);
+      return;
+    }
     panel.value = name;
+  }
+  function openModelInBrowser(queryOrIdentity: string) {
+    panel.value = "";
+    focusedModel.value = queryOrIdentity;
+    navigate(route.value.folder, "models", route.value.filters);
   }
   async function api<T>(
     action: string,
@@ -52,7 +82,14 @@ export function provideWorkspace(
       busy.value = false;
     }
   }
-  function show(filters: MediaFilters, folder = route.value.folder, view = route.value.view) {
+  const mediaGalleryViews = new Set<LibraryView>(["folders", "walk", "wall"]);
+  function show(
+    filters: MediaFilters,
+    folder = route.value.folder,
+    view: LibraryView = mediaGalleryViews.has(route.value.view)
+      ? route.value.view
+      : lastMediaView.value,
+  ) {
     panel.value = "";
     navigate(folder, view, filters);
   }
@@ -66,7 +103,10 @@ export function provideWorkspace(
     targets,
     error,
     busy,
+    focusedModel,
+    lastMediaView,
     open,
+    openModelInBrowser,
     api,
     run,
     show,

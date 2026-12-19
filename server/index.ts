@@ -99,6 +99,21 @@ const server = Bun.serve({
         }
         case "/api/thumbnail":
           return fileResponse(request, await library.thumbnail(path));
+        case "/api/model-preview": {
+          const folder = (searchParams.get("folder") ?? "").trim();
+          const file = (searchParams.get("file") ?? "").trim();
+          if (!folder || !file) throw new LibraryError("Missing model preview target.", 400);
+          const preview = await library.modelPreview(folder, file);
+          if ("file" in preview) return fileResponse(request, preview.file);
+          return new Response(request.method === "HEAD" ? null : preview.bytes, {
+            headers: {
+              "Content-Type": preview.contentType,
+              "Content-Length": String(preview.bytes.byteLength),
+              "Cache-Control": "private, max-age=900",
+              "X-Content-Type-Options": "nosniff",
+            },
+          });
+        }
         case "/api/original": {
           const { file, item } = await library.original(path);
           return fileResponse(request, file, item.kind === "video");

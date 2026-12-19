@@ -51,12 +51,23 @@ const roles = new Map<string, GenerationModel["kind"]>([
   ["diffusion_model", "Diffusion model"],
   ["model_name", "Model"],
   ["lora_name", "LoRA"],
+  ["control_net_name", "ControlNet"],
   ["clip_name", "Text encoder"],
   ["clip_name1", "Text encoder"],
   ["clip_name2", "Text encoder"],
   ["clip_name3", "Text encoder"],
   ["vae_name", "VAE"],
 ]);
+
+function classifyModelRole(nodeType: string, key: string): GenerationModel["kind"] | undefined {
+  const base = roles.get(key);
+  if (!base) return undefined;
+  if (key === "model_name") {
+    if (/upscale/i.test(nodeType)) return "Upscaler";
+    if (/detector|ultralytics|\bsam\b|segm|bbox/i.test(nodeType)) return "Detector";
+  }
+  return base;
+}
 
 const samplingFields = [
   ["Seed", ["seed", "noise_seed"]],
@@ -69,7 +80,7 @@ const samplingFields = [
   ["End step", ["end_at_step"]],
 ] as const;
 
-function modelList(nodes: Map<string, Node>, ids: string[]) {
+function modelList(nodes: Map<string, Node>, ids: string[], prompts: string[]) {
   const result = new Map<string, GenerationModel>();
   function add(kind: GenerationModel["kind"], name: string, strength?: string) {
     const key = JSON.stringify([kind, name, strength]);
@@ -81,7 +92,7 @@ function modelList(nodes: Map<string, Node>, ids: string[]) {
     if (!node) continue;
     for (const [key, value] of Object.entries(node.inputs)) {
       const name = text(value);
-      const kind = roles.get(key);
+      const kind = classifyModelRole(node.type, key);
       if (kind && name && !/^(none|disabled)$/i.test(name)) {
         add(kind, name, kind === "LoRA" ? scalar(node.inputs.strength_model) : undefined);
       }
@@ -89,6 +100,12 @@ function modelList(nodes: Map<string, Node>, ids: string[]) {
       const lora = object(value);
       const loraName = text(lora?.lora);
       if (loraName && lora?.on !== false) add("LoRA", loraName, scalar(lora?.strength));
+    }
+  }
+  for (const block of prompts) {
+    for (const match of block.matchAll(/\bembedding:([^\s,()[\]<>:]+)/gi)) {
+      const name = match[1]?.trim();
+      if (name) add("Embedding", name);
     }
   }
   return [...result.values()];
@@ -261,21 +278,22 @@ function comfyGeneration(
 
   const positiveText = unique(positive);
   const negativeText = unique(negative);
+  const textInputs =
+    positiveText.length || negativeText.length
+      ? []
+      : unique(
+          candidates.flatMap((id) => {
+            const node = nodes.get(id);
+            return node && /text.?encode/i.test(node.type) ? collectText([id, 0]) : [];
+          }),
+        );
   const title =
     text(workflow?.name) ?? text(workflow?.title) ?? text(object(workflow?.extra)?.workflow_name);
   return {
     positive: positiveText,
     negative: negativeText,
-    textInputs:
-      positiveText.length || negativeText.length
-        ? []
-        : unique(
-            candidates.flatMap((id) => {
-              const node = nodes.get(id);
-              return node && /text.?encode/i.test(node.type) ? collectText([id, 0]) : [];
-            }),
-          ),
-    models: modelList(nodes, candidates),
+    textInputs,
+    models: modelList(nodes, candidates, [...positiveText, ...negativeText, ...textInputs]),
     passes,
     multipleOutputs: outputNodes.length > 1 && !output,
     workflow: Array.isArray(workflow?.nodes) ? { title, nodes: workflow.nodes.length } : null,
@@ -310,6 +328,10 @@ const civitaiKinds: Record<string, GenerationModel["kind"]> = {
   lora: "LoRA",
   locon: "LoRA",
   lycoris: "LoRA",
+  textualinversion: "Embedding",
+  embedding: "Embedding",
+  controlnet: "ControlNet",
+  upscaler: "Upscaler",
   vae: "VAE",
   textencoder: "Text encoder",
   text_encoder: "Text encoder",
