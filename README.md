@@ -37,8 +37,9 @@ Local model sidecars are read from `IMAGE_WALKER_MODELS`, which defaults to the
 gallery downloads with a folder-level `metadata.json` are linked from that
 manifest even when the images have no embedded model name.
 
-The app uses Vue, Tailwind CSS, daisyUI, Vite+, and TypeScript 6 with `vue-tsc`. Bun serves the
-library API and the production build. SQLite stores the directory and file
+The app uses Vue, Tailwind CSS, daisyUI, and Vite+. Native TypeScript 7.1
+checks Vue templates through `@vue/content-mapper`. Bun serves the library API
+and the production build. SQLite stores the directory and file
 index in `IMAGE_WALKER_DATA` alongside a generated thumbnail cache. Originals
 are read-only. The index refreshes on the next browse request after one minute.
 Generation metadata is indexed in the background. Unchanged images reuse
