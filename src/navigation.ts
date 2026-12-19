@@ -83,10 +83,12 @@ export function provideNavigation(
   // One same-URL entry per viewing session. Stepping through images never
   // pushes another entry or reloads the gallery underneath the dialog.
   let lastViewed: GalleryItem | undefined;
+  let lastIndex = -1;
   let standalone = false;
   watch(viewer.preview, (item, previous) => {
     if (item) {
       lastViewed = item;
+      lastIndex = viewer.previewIndex.value;
       standalone = !!viewer.sourceItem.value;
       if (!history.state?.viewer) {
         rememberScroll();
@@ -97,13 +99,26 @@ export function provideNavigation(
     }
   });
 
-  function restoreLocation() {
+  async function restoreLocation() {
     window.clearTimeout(scrollTimer);
     const location = readLocation();
     if (galleryHref(location) === galleryHref(route.value)) {
       if (history.state?.viewer && lastViewed) {
         if (standalone) viewer.openSource(lastViewed);
-        else if (media.value.includes(lastViewed)) viewer.openPreview(lastViewed);
+        else {
+          const target = lastViewed;
+          const index = lastIndex;
+          if (!media.value[index]) await library.show([index], true);
+          const item = media.value[index];
+          if (
+            history.state?.viewer &&
+            lastViewed === target &&
+            item?.path === target.path &&
+            item.revision === target.revision
+          )
+            viewer.openPreview(item);
+          else if (!viewer.preview.value) void library.show([], true);
+        }
       } else viewer.close();
       return;
     }
@@ -127,7 +142,7 @@ export function provideNavigation(
     const position = history.state;
     restoring = !!position?.top;
     window.scrollTo({ top: 0 });
-    await loadFolder();
+    await loadFolder(false, position?.count);
     if (route.value !== current || !restoring) return;
     while (
       next.value &&

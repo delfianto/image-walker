@@ -67,6 +67,8 @@ export interface GalleryItem extends MediaItem {
 
 export interface LibraryPage {
   scannedAt: number;
+  /** Stable across scans that leave the media index unchanged. */
+  snapshot: number;
   libraryId: string;
   folder: string;
   location: string;
@@ -86,6 +88,18 @@ export function mediaUrl(
     `/api/${action}?${new URLSearchParams({ path: item.path, v: item.revision ?? `${item.modified}-${item.bytes}` })}`,
     root,
   );
+}
+
+export const thumbnailSizes = [160, 240, 320, 480] as const;
+export type ThumbnailSize = (typeof thumbnailSizes)[number];
+
+export function thumbnailSize(pixels: number): ThumbnailSize {
+  return thumbnailSizes.find((size) => size >= pixels) ?? 480;
+}
+
+export function thumbnailUrl(item: MediaItem, size: ThumbnailSize) {
+  const url = mediaUrl("thumbnail", item);
+  return size === 480 || item.kind === "video" ? url : url + "&size=" + size;
 }
 
 export function modelPreviewUrl(

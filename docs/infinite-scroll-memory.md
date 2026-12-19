@@ -1,10 +1,19 @@
 # Infinite scrolling and Chrome memory
 
-## What to change first
+## Results with windowed sections and responsive thumbnails
 
-1. **Serve thumbnails sized for the grid.** In a 3,000-image Wall run, an experimental 240 px rendition reduced Chromium's measured footprint from 795 to 490 MiB. Keep 480 px for larger cards and high-density screens. This experiment did not establish the cause of a reported 16 GB footprint.
-2. **Window folder sections as well as individual cards.** Feed keeps a heading, grid, measurement element and observers for every loaded folder. A 1,200-folder test reached 31,828 DOM nodes with just 11 mounted media cards.
-3. **Put a limit on retained page data.** Image Walker already windows the visible cards. The media array, path set, Feed groups and masonry coordinates still grow with scroll depth. Page eviction will also need backward loading, selection and position restoration.
+The production build ran against the same synthetic galleries described below. These are endpoint samples from individual traversals in Chromium at 1440 × 900 and device scale factor 1. Browser memory varies with cache state and memory pressure.
+
+| Gallery                          | Previous browser PSS | Updated browser PSS | Previous live JS heap | Updated live JS heap |
+| -------------------------------- | -------------------: | ------------------: | --------------------: | -------------------: |
+| Wall, 3,000 square images        |              795 MiB |             488 MiB |              6.23 MiB |             5.75 MiB |
+| Feed, 1,200 single-image folders |              458 MiB |             246 MiB |             23.41 MiB |             4.45 MiB |
+
+Feed dropped from 31,828 DOM nodes to 873, with nine mounted headings. Wall used 240 px thumbnails and had 91 mounted cards. After returning to the top, browser PSS was 240 MiB for Feed and 487 MiB for Wall. An earlier run during implementation measured 160 MiB for Feed at the last page. These samples do not establish a memory ceiling or explain a 16 GB session.
+
+- The gallery measures each grid once per layout change. Scroll updates run through animation frames and round the buffered viewport outwards in 64 px steps. Feed uses a binary search over section offsets. Folder cards and sidebar rows also render a window.
+- The page cache targets seven 60-item pages. Visible cards, keyboard focus and the preview can keep additional pages alive. Backward scrolling uses the saved input cursor. Up to three viewport reads run at once and queued work skips pages that have left the viewport. A changed media snapshot invalidates old checkpoints.
+- Two recent gallery locations retain layout information for history navigation. Cursor boundaries, sparse slots, folder metadata and masonry geometry still scale with scroll depth or library size. Selection and pins deliberately retain their items. Select loaded can fetch every evicted page.
 
 ## Profile of revision 1d07683
 
@@ -41,30 +50,33 @@ Returning to the top and simulating memory pressure reduced PSS from 463 to 312 
 
 At four bytes per pixel, a full RGBA buffer for a 480 × 480 image is about 900 KiB. A 240 × 240 buffer is 225 KiB. Actual allocations depend on the decoder, scale, caches and compositor. [web.dev explains image memory](https://web.dev/articles/compress-images), and [Chromium's decode cache](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/cc/tiles/gpu_image_decode_cache.cc) tracks memory separately from the JS heap.
 
-- In `server/library.ts`, support a small allowlist of rendition sizes and include the chosen size in the cache key. Avoid arbitrary sizes that fragment the disk cache. Preserve the current default and video poster behavior.
-- In `shared/library.ts` and `MediaCard.vue`, supply [responsive image candidates](https://web.dev/articles/serve-responsive-images) or select the smallest adequate rendition using measured slot size and device pixel ratio. Account for cropping and portrait aspect ratios. Test density changes and 2× screens before switching defaults.
+- The thumbnail server accepts 160, 240, 320 and 480 px long edges and includes the size in the disk cache key. The default remains 480 px. Video posters use their existing cache.
+- Media cards select [responsive images](https://web.dev/articles/serve-responsive-images) from the measured width, device pixel ratio and crop requirements. The preview filmstrip uses the smallest rendition.
 - Keep originals on demand. [PhotoSwipe](https://photoswipe.com/options/#preload) limits adjacent slide loading by direction. Use a small preview budget and profile originals separately from scrolling.
 
 ### Bound the number of sections and observers
 
-[Chrome's infinite scroller design](https://developer.chrome.com/blog/infinite-scroller) combines DOM reuse, placeholders and scroll anchoring. [Vue's performance guide](https://vuejs.org/guide/best-practices/performance.html#virtualize-large-lists) recommends rendering the viewport and a small margin. Image Walker does this for tiles within each grid.
+[Chrome's infinite scroller design](https://developer.chrome.com/blog/infinite-scroller) combines DOM reuse, placeholders and scroll anchoring. [Vue's performance guide](https://vuejs.org/guide/best-practices/performance.html#virtualize-large-lists) recommends rendering the viewport and a small margin. Image Walker applies this to groups as well as cards. The layout reserves height for unloaded items and keeps focused controls mounted.
 
-- Replace the unbounded section loop in `GalleryResults.vue` with a window of visible groups. Keep compact height estimates for distant groups and preserve the first visible path and pixel offset when correcting measurements. Use shared observers for active grids. A single large folder still needs tile windowing.
-- Apply the same principle to `GallerySidebar.vue` and the Folders cover grid for very wide directories. Preserve focused controls, breadcrumb navigation, group headings and keyboard order.
 - Build layout incrementally. An [Immich timeline issue](https://github.com/immich-app/immich/issues/28861) illustrates how eager geometry calculation inside a large time bucket can stall the browser even with grouped loading.
 
 ### Bound data independently of rendering
 
 [TanStack Query's Vue guide](https://tanstack.com/query/latest/docs/framework/vue/guides/infinite-queries) pairs a page limit with forward and backward fetching. The same strategy works with the existing Bun API and Vue state without adding a dependency.
 
-- Start by testing a rolling window of seven 60-item pages. Keep cursor checkpoints and compact layout summaries outside the window. Use the saved input cursor to reload an evicted page. Invalidate checkpoints on scope, sort, filter or snapshot changes.
-- `src/library.ts` currently appends to the media array and path set. Evict them together. Keep stable references for selected items and pins. Preserve the semantics of selecting all loaded items and range selection across evicted pages.
-- `src/navigation.ts` restores position by replaying earlier pages. Restore by saved anchor and cursor instead. Check preview stepping in both directions, automatic pagination, keyboard focus and Back/Forward before adopting eviction.
-
 ## How to repeat the investigation
 
-1. Build the app with Bun. Use an isolated library of 3,000 square 480 px JPEG files at distinct paths. The sample used 60 synthetic patterns repeated 50 times. Warm the thumbnail cache. For the smaller variant use an isolated server copy with both the Sharp size and cache key changed to 240.
+With a production server running on localhost, use the command that matches the test gallery. The script uses an optional Playwright installation. Set `PLAYWRIGHT_MODULE` to its absolute module entry path if installed outside the project and `CHROMIUM_PATH` to override the default Chromium executable. Browser PSS requires readable Linux process statistics.
+
+```sh
+bun scripts/benchmark-scroll.ts wall 50 4180
+bun scripts/benchmark-scroll.ts walk 20 4180
+```
+
+The script jumps to the bottom for each page, checks that the first item returns after scrolling back, and reports memory, nodes, cards and headings. The following steps also describe the original control experiments.
+
+1. Build the app with Bun. Use an isolated library of 3,000 square 480 px JPEG files at distinct paths. The sample used 60 synthetic patterns repeated 50 times. Warm the thumbnail cache. The original smaller variant used an isolated server copy with both the Sharp size and cache key changed to 240.
 2. Launch a fresh browser per variant. Use [Playwright CDP sessions](https://playwright.dev/python/docs/api/class-cdpsession) to collect browser process IDs and page metrics. For the control, block only thumbnail requests. Set the resource timing buffer to 10,000 entries in each run.
-3. Open Wall and scroll to the document bottom once per 60-item page. Wait for the grid height to increase and another 110 ms. At checkpoints allow 250 ms to settle, collect garbage, wait 100 ms, and read `Runtime.getHeapUsage`, `Memory.getDOMCounters`, mounted tile count and each process's `/proc/<pid>/smaps_rollup`. Repeat in Feed with one file per folder, waiting for the group count to increase instead.
+3. Open Wall and scroll to the document bottom once per 60-item page. Wait for the grid height to increase and another 110 ms. At checkpoints allow 250 ms to settle, collect garbage, wait 100 ms, and read `Runtime.getHeapUsage`, `Memory.getDOMCounters`, mounted tile count and each process's `/proc/<pid>/smaps_rollup`. Repeat in Feed with one file per folder, waiting for the grid height to increase as each page arrives.
 4. Scroll back to the top, wait 1.8 seconds, measure again, then send a critical pressure notification in the test browser and resample after 1.2 seconds.
 5. For a reported 16 GB session, use [Chrome Task Manager and heap snapshots](https://developer.chrome.com/docs/devtools/memory-problems) to separate the gallery tab, browser, GPU process and extensions. Compare live JS memory and OS footprint across repeated traversals of the same content. Record the view, number of folders, thumbnail density, device scale, preview usage and whether usage falls after closing the tab. A steady rise on repeated passes through identical content warrants retained-object and detached-element analysis.

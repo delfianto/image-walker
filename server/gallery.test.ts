@@ -83,3 +83,42 @@ test("scoped cursors handle tied timestamps, siblings, covers and concurrent ref
     await rm(work, { recursive: true, force: true });
   }
 });
+
+test("thumbnail sizes share defaults, separate renditions and invalidate on replacement", async () => {
+  const work = await mkdtemp(join(tmpdir(), "iw-sizes-"));
+  const root = join(work, "media");
+  const file = join(root, "sample.png");
+  const image = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: "orange" } })
+      .png()
+      .toFile(file);
+  try {
+    await mkdir(root);
+    const lib = await openLibrary(root, join(work, "data"));
+    const refresh = () => lib.browse("", "wall", null, true, { prompt: "", facets: {} });
+    const empty = await refresh();
+    await image(640, 320);
+    const added = await refresh();
+    expect(added.snapshot).not.toBe(empty.snapshot);
+    expect((await refresh()).snapshot).toBe(added.snapshot);
+    const original = await lib.thumbnail("sample.png");
+    expect(await lib.thumbnail("sample.png", 480)).toBe(original);
+    for (const size of [160, 240, 320, 480]) {
+      const path = await lib.thumbnail("sample.png", size);
+      expect(await sharp(path).metadata()).toMatchObject({ width: size, height: size / 2 });
+    }
+    await expect(lib.thumbnail("sample.png", 241)).rejects.toMatchObject({ status: 400 });
+    await image(320, 640);
+    expect((await refresh()).snapshot).not.toBe(added.snapshot);
+    expect(await lib.thumbnail("sample.png")).not.toBe(original);
+    expect(await sharp(await lib.thumbnail("sample.png", 160)).metadata()).toMatchObject({
+      width: 80,
+      height: 160,
+    });
+    await rm(file);
+    expect((await refresh()).total).toBe(0);
+    while ((await lib.indexStatus()).running) await Bun.sleep(5);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});

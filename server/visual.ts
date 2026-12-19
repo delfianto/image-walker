@@ -5,7 +5,7 @@ import type { GalleryItem } from "../shared/library";
 import { mediaVersion } from "./metadata";
 import { invalid } from "./workspace";
 import { background } from "./background";
-import { limitConcurrency } from "./concurrency";
+import { limitConcurrency } from "../shared/concurrency";
 import type { DuplicatePage } from "./duplicate-matches";
 import { scope } from "./explore";
 

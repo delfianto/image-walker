@@ -6,7 +6,8 @@ export function usePreview(
   library: Pick<
     Library,
     "media" | "next" | "loadMore" | "loadMoreError" | "loadFolder" | "loading"
-  >,
+  > &
+    Partial<Pick<Library, "show">>,
 ) {
   const { media, next, loadMore, loadMoreError, loadFolder, loading } = library;
   const previewIndex = ref(-1);
@@ -15,13 +16,24 @@ export function usePreview(
   const preview = computed(() => sourceItem.value ?? media.value[previewIndex.value] ?? null);
   // Keep thumbnail work bounded even after many Feed pages have loaded.
   const radius = 12;
+  const count = radius * 2 + 1;
+  const stripStart = computed(() =>
+    Math.max(0, Math.min(previewIndex.value - radius, media.value.length - count)),
+  );
   const nearby = computed(() => {
     if (previewIndex.value < 0) return [];
-    const count = radius * 2 + 1;
-    const start = Math.max(0, Math.min(previewIndex.value - radius, media.value.length - count));
-    return media.value.slice(start, start + count);
+    const start = stripStart.value;
+    return media.value.slice(start, start + count).filter((item): item is GalleryItem => !!item);
   });
 
+  watch([previewIndex, () => media.value.length], ([index]) => {
+    const start = stripStart.value;
+    const end = Math.min(media.value.length, start + count);
+    void library.show?.(
+      index < 0 ? [] : Array.from({ length: end - start }, (_, i) => start + i),
+      true,
+    );
+  });
   watch(previewIndex, (index) => {
     if (index >= 0 && index + radius >= media.value.length && next.value && !loadMoreError.value)
       void loadMore();
@@ -30,7 +42,7 @@ export function usePreview(
   function openSource(item: GalleryItem) {
     previewIndex.value = -1;
     sourceItem.value =
-      media.value.find((entry) => entry.path === item.path && entry.revision === item.revision) ??
+      media.value.find((entry) => entry?.path === item.path && entry.revision === item.revision) ??
       item;
   }
   function close() {
@@ -61,7 +73,11 @@ export function usePreview(
     let index = previewIndex.value + 1;
     while (current && preview.value === current && !signal.aborted) {
       while (index < media.value.length) {
-        if (media.value[index].kind === "image") {
+        if (!media.value[index]) {
+          if (!(await library.show?.([previewIndex.value, index], true))) return "error";
+          if (signal.aborted || preview.value !== current) return "end";
+        }
+        if (media.value[index]?.kind === "image") {
           previewIndex.value = index;
           return "next";
         }
@@ -78,7 +94,16 @@ export function usePreview(
     const current = preview.value;
     const target = previewIndex.value + delta;
     if (target >= media.value.length && next.value) await loadMore();
-    if (preview.value === current && current && target >= 0 && target < media.value.length) {
+    if (
+      current &&
+      preview.value === current &&
+      target >= 0 &&
+      target < media.value.length &&
+      !media.value[target]
+    ) {
+      if (!(await library.show?.([previewIndex.value, target], true))) return;
+    }
+    if (preview.value === current && current && target >= 0 && media.value[target]) {
       previewIndex.value = target;
     }
   }

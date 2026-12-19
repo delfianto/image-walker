@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { FileImage, Play, Check, Eye, Circle } from "@lucide/vue";
-import { ref, watch } from "vue";
-import { mediaUrl, type GalleryItem as MediaItem } from "../../shared/library";
+import { computed, ref, watch } from "vue";
+import { thumbnailUrl, thumbnailSize, type GalleryItem as MediaItem } from "../../shared/library";
 
 import { displaySettings } from "../display";
 import FavoriteButton from "./FavoriteButton.vue";
@@ -9,17 +9,24 @@ const { model, dimensions } = displaySettings();
 const props = defineProps<{
   item: MediaItem;
   bare?: boolean;
+  pixels?: number;
+  masonry?: boolean;
   selected: boolean;
   selecting: boolean;
 }>();
 const emit = defineEmits<{ open: []; toggle: [event: MouseEvent] }>();
 const failed = ref(false);
-watch(
-  () => mediaUrl("thumbnail", props.item),
-  () => {
-    failed.value = false;
-  },
-);
+const source = computed(() => {
+  const { item, pixels = 480, bare, masonry } = props;
+  const ratio = item.width && item.height ? item.height / item.width : 1;
+  // The server fits the long edge inside a square. A cropped portrait
+  // needs enough pixels across its short edge to fill the card.
+  const scale = masonry ? Math.max(1, ratio) : Math.max(1, ratio, (bare ? 1 : 0.75) / ratio);
+  return thumbnailUrl(item, thumbnailSize(pixels * scale));
+});
+watch(source, () => {
+  failed.value = false;
+});
 </script>
 
 <template>
@@ -34,7 +41,7 @@ watch(
       <span class="media-cover">
         <img
           v-if="!failed"
-          :src="mediaUrl('thumbnail', item)"
+          :src="source"
           alt=""
           loading="lazy"
           decoding="async"

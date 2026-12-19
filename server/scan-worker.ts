@@ -4,7 +4,7 @@ import { readdir, realpath, lstat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type { MediaItem } from "../shared/library";
 import { mediaVersion } from "./media-version";
-import { forEachBounded } from "./concurrency";
+import { forEachBounded } from "../shared/concurrency";
 import { handleTask } from "./background";
 
 const images = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif", ".tiff", ".tif"]);

@@ -37,7 +37,7 @@ const library = useLibrary(route, {
 });
 const { libraryId, media, rootFolders, total, loading, next, loadingMore, loadMore } = library;
 const { collapsed, size, hearts } = useDisplay(computed(() => route.value.view));
-const selection = useSelection(media);
+const selection = useSelection(media, library.range);
 const { selected, notice, clear } = selection;
 const comparison = usePins(library);
 const { pins, labels, comparing, pin, removePin, openComparison } = comparison;
@@ -102,12 +102,12 @@ const { save, busy, failure } = provideFavorites(
     const revisions = new Map(batch.map((item) => [item.path, item.revision]));
     const matches = (item: GalleryItem) => revisions.get(item.path) === item.revision;
     for (const item of [...batch, ...pins.value, ...media.value, ...selected.values()])
-      if (matches(item)) item.favorite = state;
+      if (item && matches(item)) item.favorite = state;
     if (bulk) for (const item of selected.values()) if (matches(item)) selected.delete(item.path);
     if (!state && route.value.filters.favorite) {
       const current = preview.value;
       const before = media.value.length;
-      media.value = media.value.filter((item) => !matches(item));
+      if (!library.removeItems(matches, revisions.size)) return void library.loadFolder();
       total.value -= before - media.value.length;
       if (current && previewIndex.value >= 0)
         previewIndex.value = matches(current)
@@ -118,7 +118,7 @@ const { save, busy, failure } = provideFavorites(
   },
 );
 useKeys(review.shortcuts, (key, path) => {
-  const item = preview.value ?? media.value.find((i) => i.path === path);
+  const item = preview.value ?? media.value.find((i) => i?.path === path);
   if (!item) return;
   const report = (value: string) => {
     if (preview.value) review.status.value = value;

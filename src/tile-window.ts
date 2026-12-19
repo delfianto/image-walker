@@ -49,6 +49,7 @@ export function masonryLayout(width: number, minWidth: number) {
     return { top: top + "px", left: left + "px", width: columnWidth + "px", height: height + "px" };
   }
   return {
+    columnWidth,
     append,
     visible,
     style,
@@ -57,6 +58,44 @@ export function masonryLayout(width: number, minWidth: number) {
     },
     get height() {
       return Math.max(...columns.map((c) => c.height));
+    },
+  };
+}
+
+// Group geometry is append-only between filter, density or width changes.
+// Re-measure the last group because a new page can continue the same folder.
+export function groupLayout(
+  columns: number,
+  stride: number,
+  gap: number,
+  heading: number,
+  spacing: number,
+) {
+  const offsets: number[] = [];
+  let height = 0;
+  function update(groups: readonly { count: number }[]) {
+    const start = Math.max(0, offsets.length - 1);
+    for (let i = start; i < groups.length; i++) {
+      if (i !== start || i === 0) offsets[i] = i === 0 ? 0 : height + spacing;
+      height = offsets[i] + heading + Math.ceil(groups[i].count / columns) * stride - gap;
+    }
+  }
+  function at(y: number) {
+    let lo = 0,
+      hi = offsets.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (offsets[mid] <= y) lo = mid + 1;
+      else hi = mid;
+    }
+    return Math.max(0, lo - 1);
+  }
+  return {
+    update,
+    at,
+    offsets,
+    get height() {
+      return height;
     },
   };
 }

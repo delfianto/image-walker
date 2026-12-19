@@ -16,6 +16,7 @@ import {
 } from "@lucide/vue";
 import { computed, ref, shallowRef, watch } from "vue";
 import type { Folder, FolderTreeNode, GalleryItem, LibraryView } from "../../shared/library";
+import { gridWindow } from "../tile-window";
 import { displaySettings } from "../display";
 import { useNavigation } from "../navigation";
 import { useWorkspace } from "../workspace";
@@ -237,6 +238,52 @@ const visibleTree = computed<VisibleTreeRow[]>(() => {
   walk("", 0);
   return rows;
 });
+
+const tree = ref<HTMLElement>();
+const treeTop = ref(0),
+  treeHeight = ref(0),
+  rowHeight = ref(32);
+const treeFocus = ref<number>();
+function measureTree() {
+  if (!tree.value) return;
+  treeTop.value = tree.value.scrollTop;
+  treeHeight.value = tree.value.clientHeight;
+  rowHeight.value = 1.97 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+}
+watch(
+  tree,
+  (element, _, cleanup) => {
+    if (!element) return;
+    const observer = new ResizeObserver(measureTree);
+    observer.observe(element);
+    cleanup(() => observer.disconnect());
+    measureTree();
+  },
+  { flush: "post" },
+);
+watch(folderQuery, () => {
+  if (tree.value) tree.value.scrollTop = 0;
+  treeTop.value = 0;
+});
+const treeWindow = computed(() => {
+  const rows = visibleTree.value;
+  const indices = gridWindow(
+    rows.length,
+    1,
+    rowHeight.value,
+    treeTop.value - 200,
+    treeTop.value + treeHeight.value + 200,
+  );
+  if (
+    treeFocus.value !== undefined &&
+    treeFocus.value < rows.length &&
+    !indices.includes(treeFocus.value)
+  ) {
+    indices.push(treeFocus.value);
+    indices.sort((a, b) => a - b);
+  }
+  return indices.map((index) => ({ index, row: rows[index] }));
+});
 </script>
 
 <template>
@@ -317,12 +364,21 @@ const visibleTree = computed<VisibleTreeRow[]>(() => {
         <Images :size="15" /> <span>All folders</span>
       </a>
 
-      <ul class="folder-tree-list">
+      <ul
+        ref="tree"
+        class="folder-tree-list"
+        :style="{ '--tree-height': visibleTree.length * rowHeight + 'px' }"
+        @scroll.passive="treeTop = ($event.target as HTMLElement).scrollTop"
+      >
         <li
-          v-for="row in visibleTree"
+          v-for="{ index, row } in treeWindow"
+          @focusin="treeFocus = index"
+          @focusout="treeFocus = undefined"
+          :aria-posinset="index + 1"
+          :aria-setsize="visibleTree.length"
           :key="row.node.path"
           class="folder-tree-row"
-          :style="{ '--tree-depth': row.depth }"
+          :style="{ '--tree-depth': row.depth, top: index * rowHeight + 'px' }"
         >
           <button
             v-if="row.hasChildren && !folderQuery"

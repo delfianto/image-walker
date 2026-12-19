@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { limitConcurrency } from "./concurrency";
+import { limitConcurrency } from "../shared/concurrency";
 
 test("a failed thumbnail job releases exactly one slot to the next waiter", async () => {
   const run = limitConcurrency(2);

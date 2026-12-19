@@ -4,9 +4,11 @@ import { mkdir, readdir, realpath, rename, rm, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { background } from "./background";
 import sharp from "sharp";
-import { forEachBounded, limitConcurrency } from "./concurrency";
+import { forEachBounded, limitConcurrency } from "../shared/concurrency";
 import {
   hasMediaFilters,
+  thumbnailSizes,
+  type ThumbnailSize,
   type FacetKind,
   type LibraryPage,
   type GalleryItem,
@@ -145,6 +147,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
 
   let forceRequested = false;
   let lastScan = 0;
+  let snapshot = 0;
   let root: string | undefined;
   async function refresh() {
     if (!source) throw new LibraryError("No media folder has been configured.", 503);
@@ -163,6 +166,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
       })) || root !== currentRoot;
     root = currentRoot;
     lastScan = Math.max(scanStarted, Date.now());
+    if (changed) snapshot = lastScan;
     generationIndex.schedule(currentRoot, changed, forceRequested);
   }
 
@@ -356,6 +360,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
         folder,
         libraryId: id,
         scannedAt: lastScan,
+        snapshot,
         location: resolve(source ?? "", folder),
         folders: view === "folders" && !cursor && !filtered ? folderCards(folder) : [],
         items,
@@ -422,7 +427,12 @@ export async function openLibrary(source: string | undefined, storage: string) {
     );
   }
 
-  async function buildThumbnail(file: string, item: MediaItem, destination: string) {
+  async function buildThumbnail(
+    file: string,
+    item: MediaItem,
+    destination: string,
+    size: ThumbnailSize = 480,
+  ) {
     if (await Bun.file(destination).exists()) return destination;
     return runThumbnail(async () => {
       const output =
@@ -433,7 +443,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
             )
           : await sharp(file)
               .rotate()
-              .resize(480, 480, { fit: "inside", withoutEnlargement: true })
+              .resize(size, size, { fit: "inside", withoutEnlargement: true })
               .webp({ quality: 80 })
               .toBuffer();
       const staging = `${destination}.${randomUUID()}.tmp`;
@@ -453,7 +463,9 @@ export async function openLibrary(source: string | undefined, storage: string) {
     });
   }
 
-  async function thumbnail(path: string) {
+  async function thumbnail(path: string, requested = 480) {
+    const size = thumbnailSizes.find((candidate) => candidate === requested);
+    if (!size) throw new LibraryError("Unsupported thumbnail size.", 400);
     const { item, file } = await original(path);
     if (item.kind === "video" && !videoCapabilities.poster) {
       throw new LibraryError("Video thumbnails require FFmpeg on the server.", 503);
@@ -464,14 +476,14 @@ export async function openLibrary(source: string | undefined, storage: string) {
         JSON.stringify(
           item.kind === "video"
             ? ["video-poster-v1", file, mediaVersion(info)]
-            : [file, mediaVersion(info), 480, 80],
+            : [file, mediaVersion(info), size, 80],
         ),
       )
       .digest("hex");
     const destination = join(cachePath, `${hash}.webp`);
     let job = pending.get(destination);
     if (!job) {
-      job = buildThumbnail(file, item, destination)
+      job = buildThumbnail(file, item, destination, size)
         .catch(() => {
           throw new LibraryError("This thumbnail could not be opened.", 422);
         })

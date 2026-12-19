@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Play } from "@lucide/vue";
 import { onMounted, onUnmounted, ref, watch } from "vue";
-import { mediaUrl, type GalleryItem } from "../../shared/library";
+import { thumbnailUrl, type GalleryItem } from "../../shared/library";
 
 const props = defineProps<{ items: GalleryItem[]; current: string }>();
 const emit = defineEmits<{ select: [item: GalleryItem] }>();
@@ -47,7 +47,7 @@ function scroll(event: WheelEvent) {
       @click="emit('select', item)"
     >
       <img
-        :src="mediaUrl('thumbnail', item)"
+        :src="thumbnailUrl(item, 160)"
         alt=""
         loading="lazy"
         @error="($event.target as HTMLImageElement).hidden = true"

@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { computed, shallowReactive, ref, onMounted, onUnmounted, watch } from "vue";
-import { FolderClosed, ChevronRight, TriangleAlert } from "@lucide/vue";
-import { mediaUrl, type GalleryItem } from "../../shared/library";
+import { ref, onMounted, onUnmounted, watch } from "vue";
+import { FolderClosed, TriangleAlert } from "@lucide/vue";
+import { type GalleryItem } from "../../shared/library";
 
 import type { Library } from "../library";
 import { useNavigation } from "../navigation";
 import type { useSelection } from "../selection";
+import FolderCards from "./FolderCards.vue";
 import MediaTiles from "./MediaTiles.vue";
 
 const props = defineProps<{ library: Library; selection: ReturnType<typeof useSelection> }>();
 const emit = defineEmits<{ open: [item: GalleryItem] }>();
-const { route, navigate, folderHref, followFolder, clearFilters, toggleFavorites } =
-  useNavigation();
+const { route, navigate, clearFilters, toggleFavorites } = useNavigation();
 
 const {
   media,
@@ -27,32 +27,6 @@ const {
   loadMoreError,
   loadMore,
 } = props.library;
-const grouped = computed(
-  () => route.value.view === "walk" || (route.value.view === "folders" && filtered.value),
-);
-// A page can continue the last folder. Append only the new items and
-// preserve all earlier grids and their measured geometry.
-const sections = shallowReactive<{ folder: string; items: GalleryItem[] }[]>([]);
-watch(
-  [media, () => media.value.length, grouped],
-  ([items, length, enabled], [old, oldLength = 0, wasEnabled]) => {
-    const append = enabled && wasEnabled && old === items && length >= oldLength;
-    if (!append) sections.length = 0;
-    if (!enabled) return;
-    for (let index = append ? oldLength : 0; index < length; index++) {
-      const item = items[index];
-      const previous = sections.at(-1);
-      if (previous?.folder === item.folder) previous.items.push(item);
-      else sections.push({ folder: item.folder, items: shallowReactive([item]) });
-    }
-  },
-  { immediate: true },
-);
-const groups = computed(() => {
-  if (route.value.view === "wall" || !media.value.length) return [];
-  if (!grouped.value) return [{ folder: route.value.folder, items: media.value }];
-  return sections;
-});
 const sentinel = ref<HTMLElement | null>(null);
 let visibility: IntersectionObserver | undefined;
 onMounted(() => {
@@ -109,70 +83,18 @@ watch(
     <button class="btn btn-sm" type="button" @click="loadFolder(true)">Reload library</button>
   </div>
   <template v-else>
-    <section v-if="folders.length" aria-label="Folders" class="folder-grid">
-      <a
-        v-for="folder in folders"
-        :key="folder.path"
-        :href="folderHref(folder.path, 'folders')"
-        class="folder-card"
-        @click="followFolder($event, folder.path, 'folders')"
-      >
-        <span class="folder-cover">
-          <FolderClosed :size="30" aria-hidden="true" />
-          <img
-            v-if="folder.cover"
-            :src="mediaUrl('thumbnail', folder.cover)"
-            alt=""
-            loading="lazy"
-            decoding="async"
-            @error="($event.target as HTMLImageElement).hidden = true"
-          />
-        </span>
-        <span class="folder-meta">
-          <span class="folder-icon"><FolderClosed :size="15" aria-hidden="true" /></span>
-          <span class="folder-label">
-            <span class="folder-name" :title="folder.name">{{ folder.name }}</span>
-            <span class="folder-count"
-              >{{ folder.count.toLocaleString() }} {{ folder.count === 1 ? "item" : "items" }}</span
-            >
-          </span>
-          <ChevronRight :size="15" aria-hidden="true" />
-        </span>
-      </a>
-    </section>
+    <FolderCards v-if="folders.length" :folders="folders" />
     <MediaTiles
-      v-if="route.view === 'wall' && media.length"
-      :items="media"
+      v-if="media.length"
+      :library="library"
       :selection="selection"
-      wall
       @open="emit('open', $event)"
     />
-    <section
-      v-for="group in groups"
-      :key="group.folder"
-      class="media-section"
-      :aria-label="grouped ? undefined : 'Media'"
-    >
-      <h2 v-if="!grouped && folders.length">In this folder</h2>
-      <h2 v-else-if="grouped">
-        <span
-          v-if="route.view === 'folders' && group.folder === route.folder"
-          class="group-heading"
-        >
-          <FolderClosed :size="17" /> In this folder
-        </span>
-        <a
-          v-else
-          class="group-heading"
-          :href="folderHref(group.folder, 'folders')"
-          @click="followFolder($event, group.folder, 'folders')"
-        >
-          <FolderClosed :size="17" /> {{ group.folder || "Library" }}
-          <ChevronRight :size="15" />
-        </a>
-      </h2>
-      <MediaTiles :items="group.items" :selection="selection" @open="emit('open', $event)" />
-    </section>
+    <div v-if="library.pageError.value" class="action-bar" role="alert">
+      {{ library.pageError.value }}
+      <button type="button" class="btn btn-sm" @click="library.retryPage">Retry</button>
+      <button type="button" class="btn btn-sm" @click="loadFolder(true)">Refresh library</button>
+    </div>
     <div v-if="next" class="pagination">
       <div
         v-if="route.view !== 'folders' && !loadMoreError"

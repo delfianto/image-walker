@@ -3108,3 +3108,54 @@ dialog textarea {
   border-radius: 999px;
   background: var(--color-primary);
 }
+
+.window-grid {
+  position: relative;
+  align-content: start;
+}
+.wall-layer {
+  display: contents;
+}
+.window-grid .window-section {
+  position: absolute;
+  inset-inline: 0;
+  margin-top: 0;
+}
+.window-section h2 {
+  height: 1.5rem;
+  line-height: 1.5rem;
+}
+.window-section .group-heading span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.folder-grid + .window-grid {
+  margin-top: 2rem;
+}
+.tile-placeholder {
+  background: var(--media-surface);
+  aspect-ratio: 4/3;
+  border-radius: 0.5rem;
+}
+.media-wall .tile-placeholder {
+  aspect-ratio: 1;
+}
+.pagination {
+  overflow-anchor: none;
+}
+.folder-nav .folder-tree-list {
+  display: block;
+  position: relative;
+  overflow-anchor: none;
+}
+.folder-tree-list::before {
+  content: "";
+  display: block;
+  height: var(--tree-height);
+}
+.folder-tree-row {
+  position: absolute;
+  inset-inline: 0;
+  height: 1.85rem;
+}

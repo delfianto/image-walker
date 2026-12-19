@@ -98,7 +98,10 @@ const server = Bun.serve({
           );
         }
         case "/api/thumbnail":
-          return fileResponse(request, await library.thumbnail(path));
+          return fileResponse(
+            request,
+            await library.thumbnail(path, Number(searchParams.get("size") ?? 480)),
+          );
         case "/api/model-preview": {
           const folder = (searchParams.get("folder") ?? "").trim();
           const file = (searchParams.get("file") ?? "").trim();

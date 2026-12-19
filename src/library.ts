@@ -1,15 +1,16 @@
-import { computed, onMounted, onUnmounted, ref, watch, type Ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, type Ref } from "vue";
+import { pageCache, type Slot, type Checkpoints } from "./page-cache";
 import { libraryFetch } from "../shared/roots";
-import type { GalleryLocation } from "../shared/gallery-route";
+import { galleryHref, type GalleryLocation } from "../shared/gallery-route";
 import {
   hasMediaFilters,
   writeMediaFilters,
   type Folder,
+  type GalleryItem,
   type GenerationIndexStatus,
   type LibraryPage,
   type LibraryView,
   type MediaFilters,
-  type GalleryItem,
 } from "../shared/library";
 
 async function fetchPage(
@@ -43,18 +44,37 @@ export function useLibrary(
 ) {
   const folders = ref<Folder[]>([]);
   const rootFolders = ref<Folder[]>([]);
-  const media = ref<GalleryItem[]>([]);
+  const media = ref<Slot[]>([]);
   const scannedAt = ref(0);
-  // Page appends update this set incrementally. Replacing the list (for
-  // example, after removing a favorite) resets it to the new membership.
-  let loaded = new Set<string>();
-  watch(
-    media,
-    (items) => {
-      loaded = new Set(items.map((item) => item.path));
-    },
-    { flush: "sync" },
-  );
+  let pages: ReturnType<typeof pageCache> | undefined;
+  const historyCache = new Map<string, Checkpoints>();
+  let currentKey = "";
+  const pageError = ref("");
+  let lastWindow: number[] = [];
+  let lastPreview: number[] = [];
+  async function show(indices: number[], preview = false) {
+    if (preview) lastPreview = indices;
+    else lastWindow = indices;
+    const current = pages;
+    try {
+      await current?.show(indices, preview);
+      return current === pages;
+    } catch (cause) {
+      if (current === pages) pageError.value = (cause as Error).message;
+      return false;
+    }
+  }
+  function retryPage() {
+    pageError.value = "";
+    void show(lastWindow);
+    void show(lastPreview, true);
+  }
+  async function range(start: number, end: number, cancelled: () => boolean) {
+    const current = pages;
+    const result = await current?.range(start, end, cancelled);
+    if (current !== pages || !result) throw Error("Selection changed.");
+    return result;
+  }
   const libraryId = ref("");
   const total = ref(0);
   const indexStatus = ref<GenerationIndexStatus | null>(null);
@@ -91,7 +111,7 @@ export function useLibrary(
     }, 600);
   }
 
-  async function loadFolder(refresh = false) {
+  async function loadFolder(refresh = false, restoreCount = 0) {
     statusRequest?.abort();
     window.clearTimeout(statusTimer);
     request?.abort();
@@ -103,6 +123,17 @@ export function useLibrary(
     error.value = "";
     serverFolder.value = "";
     loadMoreError.value = "";
+    const key = galleryHref(route.value);
+    if (currentKey !== key && pages && pages.cache.pages.length > 1) {
+      historyCache.set(currentKey, pages.cache);
+      if (historyCache.size > 2) historyCache.delete(historyCache.keys().next().value!);
+    }
+    currentKey = key;
+    const saved = historyCache.get(key);
+    historyCache.delete(key);
+    pageError.value = "";
+    pages = undefined;
+    lastWindow = lastPreview = [];
     media.value = [];
     folders.value = [];
     next.value = null;
@@ -117,12 +148,28 @@ export function useLibrary(
       await hooks.reconcile(result.libraryId, task.signal);
       if (task.signal.aborted) return;
       folders.value = result.folders;
-      media.value = result.items;
+      const last = saved?.pages.at(-1);
+      const restore =
+        last &&
+        saved &&
+        saved.libraryId === result.libraryId &&
+        saved.snapshot === result.snapshot &&
+        saved.total === result.total &&
+        last.start + last.count === restoreCount &&
+        saved.pages[0].count === result.items.length &&
+        saved.pages[0].last === result.items.at(-1)?.path;
+      pages = pageCache(
+        media.value,
+        view,
+        result,
+        (cursor) => fetchPage(folder, view, task.signal, filters, cursor),
+        restore ? saved : undefined,
+      );
       total.value = result.total;
       indexStatus.value = result.generationIndex;
       pollIndex();
       serverFolder.value = result.location;
-      next.value = result.next;
+      next.value = pages.cache.next;
       if (!folder && view === "folders" && !hasMediaFilters(filters))
         rootFolders.value = result.folders;
     } catch (cause) {
@@ -149,8 +196,13 @@ export function useLibrary(
       if (task.signal.aborted) return;
       if (result.libraryId !== libraryId.value) return void loadFolder();
       scannedAt.value = result.scannedAt;
-      media.value.push(...result.items.filter((item) => !loaded.has(item.path)));
-      for (const item of result.items) loaded.add(item.path);
+      if (
+        !pages ||
+        result.snapshot !== pages.cache.snapshot ||
+        (result.total !== pages.cache.total && !indexStatus.value?.running)
+      )
+        return void loadFolder();
+      pages.append(result, next.value);
       next.value = result.next;
     } catch {
       if (!task.signal.aborted) loadMoreError.value = "More items could not be loaded.";
@@ -171,6 +223,16 @@ export function useLibrary(
     rootFolders,
     scannedAt,
     media,
+    show,
+    range,
+    retryPage,
+    pageError,
+    removeItems: (matches: (item: GalleryItem) => boolean, count: number) =>
+      pages?.remove(matches, count),
+    get geometry() {
+      return pages?.cache;
+    },
+
     libraryId,
     total,
     indexStatus,

@@ -76,11 +76,41 @@ test("filmstrip stays bounded and keeps the current item visible at both edges",
   media.value = Array.from({ length: 60 }, (_, i) => item(i + ".jpg"));
   viewer.openPreview(media.value[0]);
   expect(viewer.nearby.value).toHaveLength(25);
-  expect(viewer.nearby.value[0]).toBe(viewer.preview.value);
+  expect(viewer.nearby.value[0]).toBe(viewer.preview.value!);
   viewer.openPreview(media.value[30]);
-  expect(viewer.nearby.value[12]).toBe(viewer.preview.value);
+  expect(viewer.nearby.value[12]).toBe(viewer.preview.value!);
   viewer.openPreview(media.value[59]);
   await nextTick();
   expect(viewer.nearby.value.at(-1)?.path).toBe("last.jpg");
   expect(viewer.nearby.value).toContain(viewer.preview.value!);
+});
+
+test("preview stepping waits for evicted neighbors and respects close during a read", async () => {
+  const media = ref<(GalleryItem | undefined)[]>([undefined, item("current.jpg"), undefined]);
+  const ready = Promise.withResolvers<void>();
+  const viewer = usePreview({
+    media,
+    loading: ref(false),
+    next: ref(null),
+    loadMoreError: ref(""),
+    async loadMore() {},
+    async loadFolder() {},
+    async show(indices) {
+      if (indices.includes(0)) media.value[0] ??= item("previous.jpg");
+      if (indices.includes(2)) {
+        await ready.promise;
+        media.value[2] ??= item("next.jpg");
+      }
+      return true;
+    },
+  });
+  viewer.openPreview(media.value[1]!);
+  await viewer.stepPreview(-1);
+  expect(viewer.preview.value?.path).toBe("previous.jpg");
+  await viewer.stepPreview(1);
+  const step = viewer.stepPreview(1);
+  viewer.close();
+  ready.resolve();
+  await step;
+  expect(viewer.preview.value).toBeNull();
 });
