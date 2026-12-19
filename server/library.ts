@@ -99,7 +99,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
   const cachePath = join(dataPath, "thumbnails");
   await mkdir(cachePath, { recursive: true });
   const db = new Database(join(dataPath, "library.sqlite"), { create: true, strict: true });
-  db.exec(`
+  db.run(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 5000;
@@ -128,15 +128,15 @@ export async function openLibrary(source: string | undefined, storage: string) {
       .all()
       .some(({ name }) => name === "file_version")
   ) {
-    db.exec("ALTER TABLE media ADD COLUMN file_version TEXT NOT NULL DEFAULT ''");
+    db.run("ALTER TABLE media ADD COLUMN file_version TEXT NOT NULL DEFAULT ''");
   }
   db.transaction(() => {
-    db.exec(`CREATE TABLE IF NOT EXISTS favorites (
+    db.run(`CREATE TABLE IF NOT EXISTS favorites (
       library_id TEXT NOT NULL REFERENCES libraries(id), path TEXT NOT NULL, version TEXT NOT NULL,
       updated INTEGER NOT NULL, PRIMARY KEY(library_id,path,version)
     ) WITHOUT ROWID`);
     if (!db.query<{ user_version: number }, []>("PRAGMA user_version").get()!.user_version)
-      db.exec("PRAGMA user_version=1");
+      db.run("PRAGMA user_version=1");
   }).immediate();
   let activeScan: Promise<void> | undefined;
   const waitForWriter = () => activeScan;

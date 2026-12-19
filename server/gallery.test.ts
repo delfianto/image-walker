@@ -58,7 +58,7 @@ test("scoped cursors handle tied timestamps, siblings, covers and concurrent ref
     // Fail after folder rollups and deletions have already executed.
     const db = new Database(join(work, "data", "library.sqlite"));
     try {
-      db.exec(
+      db.run(
         "CREATE TRIGGER fail_scan BEFORE INSERT ON media BEGIN SELECT RAISE(ABORT,'rollback scan'); END",
       );
       await rm(join(root, "a/0.png"));
@@ -67,7 +67,7 @@ test("scoped cursors handle tied timestamps, siblings, covers and concurrent ref
       const previous = await lib.browse("", "folders", null, false, filters);
       expect(previous.scannedAt).toBe(pages[0].scannedAt);
       expect(previous.folders[0].cover?.path).toBe("a/0.png");
-      db.exec("DROP TRIGGER fail_scan");
+      db.run("DROP TRIGGER fail_scan");
       const updated = await lib.browse("", "folders", null, true, filters);
       expect(updated.folders[0].cover?.path).toBe("a/addition.png");
       while ((await lib.indexStatus()).running) await Bun.sleep(5);

@@ -32,7 +32,7 @@ export function openWorkspace(
   waitForWriter: () => Promise<void> | undefined,
 ) {
   db.transaction(() =>
-    db.exec(`
+    db.run(`
  CREATE TABLE IF NOT EXISTS searches(library_id TEXT REFERENCES libraries(id),id TEXT PRIMARY KEY,name TEXT,smart INTEGER,href TEXT,version INTEGER);
  CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY,library_id TEXT NOT NULL REFERENCES libraries(id),kind TEXT NOT NULL,name TEXT NOT NULL,normalized TEXT NOT NULL,UNIQUE(library_id,kind,normalized));
  CREATE TABLE IF NOT EXISTS memberships(group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,path TEXT NOT NULL,version TEXT NOT NULL,PRIMARY KEY(group_id,path,version)) WITHOUT ROWID;

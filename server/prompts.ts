@@ -12,7 +12,7 @@ export function promptStore(
   resolve: (path: string, version: string) => GalleryItem | null,
   waitForWriter: () => Promise<void> | undefined,
 ) {
-  db.exec(`CREATE TABLE IF NOT EXISTS prompts(id TEXT PRIMARY KEY,library_id TEXT REFERENCES libraries(id),title TEXT,notes TEXT,tags TEXT,path TEXT,version TEXT,settings TEXT,workflow TEXT,created INTEGER,schema_version INTEGER);
+  db.run(`CREATE TABLE IF NOT EXISTS prompts(id TEXT PRIMARY KEY,library_id TEXT REFERENCES libraries(id),title TEXT,notes TEXT,tags TEXT,path TEXT,version TEXT,settings TEXT,workflow TEXT,created INTEGER,schema_version INTEGER);
  CREATE INDEX IF NOT EXISTS prompts_order ON prompts(library_id,created DESC)`);
   return async function prompts(id: string, input: Record<string, unknown>) {
     const action = input.action;

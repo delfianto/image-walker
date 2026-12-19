@@ -190,7 +190,7 @@ export function mediaPredicate(
 }
 
 export function openGenerationIndex(db: Database, scanning: () => Promise<void> | undefined) {
-  db.exec(`
+  db.run(`
     CREATE TABLE IF NOT EXISTS generation_metadata (
       id INTEGER PRIMARY KEY,
       path TEXT NOT NULL UNIQUE REFERENCES media(path) ON DELETE CASCADE,
@@ -244,10 +244,10 @@ export function openGenerationIndex(db: Database, scanning: () => Promise<void> 
       .map((col) => col.name),
   );
   if (!indexedModelCols.has("link_name")) {
-    db.exec("ALTER TABLE indexed_models ADD COLUMN link_name TEXT");
+    db.run("ALTER TABLE indexed_models ADD COLUMN link_name TEXT");
   }
   if (!indexedModelCols.has("base_model")) {
-    db.exec("ALTER TABLE indexed_models ADD COLUMN base_model TEXT");
+    db.run("ALTER TABLE indexed_models ADD COLUMN base_model TEXT");
   }
   db.query("DELETE FROM generation_metadata WHERE parser_version <> ?").run(parserVersion);
 
@@ -401,7 +401,7 @@ export function openGenerationIndex(db: Database, scanning: () => Promise<void> 
       }
     }
     await scanning()?.catch(() => {});
-    db.exec(`DELETE FROM generation_values WHERE NOT EXISTS (
+    db.run(`DELETE FROM generation_values WHERE NOT EXISTS (
       SELECT 1 FROM generation_media_values WHERE value_id = generation_values.id
     )`);
   }

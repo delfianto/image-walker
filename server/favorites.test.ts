@@ -86,13 +86,13 @@ test("a blocked favorites migration leaves existing records intact and can be re
   const db = new Database(join(storage, "library.sqlite"), { create: true });
   try {
     // A conflicting legacy index forces SQLite to reject CREATE TABLE favorites.
-    db.exec(`CREATE TABLE media(path TEXT PRIMARY KEY,name TEXT,folder TEXT,kind TEXT,modified REAL,bytes INTEGER,seen INTEGER,file_version TEXT);
+    db.run(`CREATE TABLE media(path TEXT PRIMARY KEY,name TEXT,folder TEXT,kind TEXT,modified REAL,bytes INTEGER,seen INTEGER,file_version TEXT);
    INSERT INTO media VALUES('one.jpg','one.jpg','','image',1,2,3,'v');
    CREATE INDEX favorites ON media(path)`);
     await expect(openLibrary(root, storage)).rejects.toThrow();
     expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 0 });
     expect(db.query("SELECT path FROM media").all()).toEqual([{ path: "one.jpg" }]);
-    db.exec("DROP INDEX favorites");
+    db.run("DROP INDEX favorites");
     await openLibrary(root, storage);
     expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 1 });
     expect(db.query("SELECT path FROM media").all()).toEqual([{ path: "one.jpg" }]);

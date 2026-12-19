@@ -70,7 +70,7 @@ handleTask(
 
     const db = new Database(database, { strict: true, readwrite: true });
     try {
-      db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
+      db.run("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
       const rootRecord = db.query<{ root: string }, []>("SELECT root FROM library_root");
       const putFolder = db.query(`
     INSERT INTO folders VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET
@@ -95,7 +95,7 @@ handleTask(
         ) => {
           db.query("INSERT OR IGNORE INTO libraries VALUES (?, ?)").run(root, randomUUID());
           if (rootRecord.get()?.root !== root) {
-            db.exec(
+            db.run(
               "DELETE FROM media; DELETE FROM folders; DELETE FROM folder_previews; DELETE FROM library_root",
             );
             db.query("INSERT INTO library_root VALUES (?)").run(root);
