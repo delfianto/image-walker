@@ -4,8 +4,11 @@ import { ref, watch } from "vue";
 import { X } from "@lucide/vue";
 import { useWorkspace } from "../workspace";
 import AdvancedSearch from "./AdvancedSearch.vue";
-import PromptLibrary from "./PromptLibrary.vue";
 import Organizer from "./Organizer.vue";
+import { lazyView } from "../lazy-view";
+
+const PromptLibrary = lazyView(() => import("./PromptLibrary.vue"));
+
 const { panel, error, busy } = useWorkspace();
 const dialog = ref<HTMLDialogElement>();
 watch(

@@ -11,7 +11,7 @@ export function bucketPredicate(key: string) {
   const entry = Object.entries(buckets).find(([name]) => key.startsWith(name + " · "));
   if (!entry) return null;
   return {
-    sql: `media.path IN (SELECT path FROM (${entry[1]}) WHERE label=$bucket)`,
+    query: entry[1],
     label: key.slice(entry[0].length + 3),
   };
 }
@@ -21,20 +21,25 @@ export function analytics(
 ) {
   const prefix = `WITH scoped AS (SELECT media.path FROM media WHERE ${sql})`;
   const coverage = db
-    .query(
+    .query<{ total: number; processed: number; recognized: number; failed: number }, typeof values>(
       `${prefix} SELECT count(*) total,count(g.path) processed,count(g.source) recognized,coalesce(sum(g.failed),0) failed FROM scoped s LEFT JOIN generation_metadata g ON s.path=g.path`,
     )
-    .get(values);
+    .get(values)!;
   const sections = Object.entries(buckets).map(([name, query]) => {
-    const data = `${prefix}, matches AS (SELECT DISTINCT path,label FROM (${query}) JOIN scoped USING(path))`;
+    // Size and date assign one label per scoped file. Model versions
+    // can share a display name, so count each path once per label.
+    const single = name === "Longest side" || name === "Modified month (UTC)";
+    const data = `${prefix}, matches AS (SELECT path,label FROM (${query}) JOIN scoped USING(path))`;
     const rows = db
       .query(
-        `${data} SELECT label,count(*) amount FROM matches GROUP BY label ORDER BY amount DESC,label LIMIT 30`,
+        `${data} SELECT label,count(${name === "Models and LoRAs" ? "DISTINCT path" : "*"}) amount FROM matches GROUP BY label ORDER BY amount DESC,label LIMIT 30`,
       )
       .all(values);
-    const known = db
-      .query<{ n: number }, typeof values>(`${data} SELECT count(DISTINCT path) n FROM matches`)
-      .get(values)!.n;
+    const known = single
+      ? coverage.total
+      : db
+          .query<{ n: number }, typeof values>(`${data} SELECT count(DISTINCT path) n FROM matches`)
+          .get(values)!.n;
     return { name, known, rows };
   });
   return { coverage, sections };

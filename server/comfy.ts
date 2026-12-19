@@ -63,12 +63,12 @@ const statusTtlMs = 12_000;
 const modelsTtlMs = 30_000;
 
 let cachedStatus: { target: string; expires: number; value: ComfyStatus } | undefined;
-let pendingStatus: Promise<ComfyStatus> | undefined;
+const pendingStatus = new Map<string, Promise<ComfyStatus>>();
 
 let cachedModels:
   | { target: string; expires: number; value: Map<string, string[]> | null }
   | undefined;
-let pendingModels: Promise<Map<string, string[]> | null> | undefined;
+const pendingModels = new Map<string, Promise<Map<string, string[]> | null>>();
 
 function cleanDeviceName(raw: unknown) {
   if (typeof raw !== "string") return "GPU";
@@ -88,7 +88,8 @@ export async function comfyStatus(target = destination(), force = false): Promis
   ) {
     return cachedStatus.value;
   }
-  if (!force && pendingStatus) return pendingStatus;
+  const pending = pendingStatus.get(target);
+  if (pending) return pending;
 
   const job = (async (): Promise<ComfyStatus> => {
     try {
@@ -123,10 +124,8 @@ export async function comfyStatus(target = destination(), force = false): Promis
     }
   })();
 
-  pendingStatus = job.finally(() => {
-    pendingStatus = undefined;
-  });
-  const value = await pendingStatus;
+  pendingStatus.set(target, job);
+  const value = await job.finally(() => pendingStatus.delete(target));
   cachedStatus = { target, expires: Date.now() + statusTtlMs, value };
   return value;
 }
@@ -161,7 +160,8 @@ export async function comfyInstalledModels(
   ) {
     return cachedModels.value;
   }
-  if (!force && pendingModels) return pendingModels;
+  const pending = pendingModels.get(target);
+  if (pending) return pending;
 
   const job = (async (): Promise<Map<string, string[]> | null> => {
     try {
@@ -206,10 +206,8 @@ export async function comfyInstalledModels(
     }
   })();
 
-  pendingModels = job.finally(() => {
-    pendingModels = undefined;
-  });
-  const value = await pendingModels;
+  pendingModels.set(target, job);
+  const value = await job.finally(() => pendingModels.delete(target));
   cachedModels = { target, expires: Date.now() + modelsTtlMs, value };
   return value;
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChartColumn, RefreshCw } from "@lucide/vue";
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, onUnmounted } from "vue";
 import { galleryHref } from "../../shared/gallery-route";
 import type { Library } from "../library";
 import { useWorkspace } from "../workspace";
@@ -16,19 +16,31 @@ const { route, api, show } = useWorkspace();
 const result = ref<Summary>();
 const loading = ref(false);
 
+const failure = ref("");
+let request: AbortController | undefined;
+onUnmounted(() => request?.abort());
 async function load() {
   if (props.library && !props.library.libraryId.value) return;
+  request?.abort();
+  const task = new AbortController();
+  request = task;
+  failure.value = "";
   loading.value = true;
   try {
-    result.value = await api<Summary>("analytics", { href: galleryHref(route.value) });
+    const data = await api<Summary>("analytics", { href: galleryHref(route.value) }, task.signal);
+    if (!task.signal.aborted) result.value = data;
+  } catch {
+    if (!task.signal.aborted)
+      failure.value = "Counts could not load. Select Refresh counts to try again.";
   } finally {
-    loading.value = false;
+    if (!task.signal.aborted) loading.value = false;
   }
 }
 
 watch(
   [() => galleryHref(route.value), () => props.library?.libraryId.value],
   ([, id]) => {
+    result.value = undefined;
     if (!props.library || id) void load();
   },
   { immediate: true },
@@ -58,6 +70,7 @@ const scopeLabel = computed(() => route.value.folder || "Entire library");
       Calculating generation analytics…
     </div>
 
+    <p v-else-if="failure" class="notice" role="alert">{{ failure }}</p>
     <template v-else-if="result">
       <div v-if="!result.coverage.total" class="notice">
         <ChartColumn :size="28" />

@@ -23,6 +23,7 @@ import LibrarySwitcher from "./LibrarySwitcher.vue";
 import ThemeToggle from "./ThemeToggle.vue";
 
 const props = defineProps<{
+  scannedAt: number;
   rootFolders: Folder[];
   selected: ReadonlyMap<string, GalleryItem>;
 }>();
@@ -121,19 +122,20 @@ const treeNodes = shallowRef<FolderTreeNode[]>([]);
 const expanded = ref<Set<string>>(new Set());
 const folderQuery = ref("");
 
-async function fetchTree() {
-  if (!libraryId.value) return;
-  try {
-    treeNodes.value = await api<FolderTreeNode[]>("folderTree");
-  } catch {
-    // Fall back to rootFolders below if unavailable.
-  }
-}
-
 watch(
-  [libraryId, () => props.rootFolders.length],
-  ([id]) => {
-    if (id) void fetchTree();
+  [libraryId, () => props.scannedAt],
+  ([id], previous, cleanup) => {
+    if (previous?.[0] !== id) treeNodes.value = [];
+    if (!id) return;
+    const task = new AbortController();
+    cleanup(() => task.abort());
+    void api<FolderTreeNode[]>("folderTree", {}, task.signal)
+      .then((nodes) => {
+        if (!task.signal.aborted) treeNodes.value = nodes;
+      })
+      .catch(() => {
+        // Keep the last tree or fall back to root folder cards.
+      });
   },
   { immediate: true },
 );

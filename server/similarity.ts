@@ -14,6 +14,7 @@ export function similarityStore(
   checked: (item: unknown) => Row,
 ) {
   db.exec(`CREATE TABLE IF NOT EXISTS vectors(library_id TEXT,path TEXT,version TEXT,encoder TEXT,vector BLOB,PRIMARY KEY(library_id,path)) WITHOUT ROWID;
+ CREATE INDEX IF NOT EXISTS vectors_path ON vectors(path);
  CREATE TRIGGER IF NOT EXISTS vector_invalidate AFTER UPDATE OF file_version ON media WHEN old.file_version<>new.file_version BEGIN DELETE FROM vectors WHERE path=old.path AND version=old.file_version; END;
  CREATE TRIGGER IF NOT EXISTS vector_remove AFTER DELETE ON media BEGIN DELETE FROM vectors WHERE path=old.path AND version=old.file_version; END;`);
   const state = { running: false, failed: 0, message: "" };

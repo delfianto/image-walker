@@ -138,45 +138,35 @@ export async function catalogModels(
   const scopedRows = db
     .query<ScopedUsageRow, Record<string, string | number | null>>(`
       WITH matches AS (
-        SELECT
-          im.identity,
-          im.model_kind,
-          im.name,
-          im.version,
-          im.hash,
-          im.url,
-          im.triggers,
-          im.link_name,
-          im.base_model,
-          media.modified,
-          media.path,
-          media.name AS mediaName,
-          media.folder,
-          media.kind AS mediaKind,
-          media.bytes,
-          row_number() OVER (PARTITION BY im.identity ORDER BY media.modified DESC, media.path) AS position,
-          count(*) OVER (PARTITION BY im.identity) AS amount,
-          sum(im.album) OVER (PARTITION BY im.identity) AS inferred
+        SELECT im.identity, media.path,
+          row_number() OVER usage AS position,
+          count(*) OVER usage AS amount,
+          sum(im.album) OVER usage AS inferred
         FROM media
         JOIN indexed_models im ON im.media_path = media.path
         WHERE ${sql}
+        WINDOW usage AS (PARTITION BY im.identity ORDER BY media.modified DESC, media.path
+          ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
       )
-      SELECT
-        identity, model_kind, name, version, hash, url, triggers, link_name, base_model,
-        amount, inferred, modified, path, mediaName, folder, mediaKind, bytes
+      SELECT im.identity, im.model_kind, im.name, im.version, im.hash, im.url, im.triggers,
+        im.link_name, im.base_model, matches.amount, matches.inferred, m.modified, m.path,
+        m.name AS mediaName, m.folder, m.kind AS mediaKind, m.bytes
       FROM matches
-      WHERE position = 1
+      JOIN media m ON m.path=matches.path
+      JOIN indexed_models im ON im.media_path=matches.path AND im.identity=matches.identity
+      WHERE matches.position = 1
     `)
     .all(values);
 
   const totalCounts = new Map<string, number>();
-  for (const row of db
-    .query<{ identity: string; total: number }, []>(
-      "SELECT identity, count(DISTINCT media_path) AS total FROM indexed_models GROUP BY identity",
-    )
-    .all()) {
-    totalCounts.set(row.identity, row.total);
-  }
+  if (sql !== "1")
+    for (const row of db
+      .query<{ identity: string; total: number }, []>(
+        "SELECT identity, count(*) AS total FROM indexed_models GROUP BY identity",
+      )
+      .all()) {
+      totalCounts.set(row.identity, row.total);
+    }
 
   const byIdentity = new Map<string, CatalogModel>();
   const claimedComfy = new Set<string>();

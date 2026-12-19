@@ -112,3 +112,42 @@ test("reads standard ComfyUI system stats, model lists and safetensors metadata"
     receiver.stop(true);
   }
 });
+
+test("overlapping forced refreshes share work only for the same ComfyUI server", async () => {
+  const calls: string[] = [];
+  function start(label: string) {
+    return Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        const path = new URL(request.url).pathname;
+        calls.push(label + path);
+        if (path === "/system_stats") return Response.json({ system: { comfyui_version: label } });
+        if (path === "/models") return Response.json(["loras"]);
+        return Response.json([label + ".safetensors"]);
+      },
+    });
+  }
+  const a = start("a"),
+    b = start("b");
+  try {
+    const results = await Promise.all(
+      [a, a, b].map(async (server) => {
+        const [status, models] = await Promise.all([
+          comfyStatus(server.url.origin, true),
+          comfyInstalledModels(server.url.origin, true),
+        ]);
+        return [status.version, models?.get("loras")];
+      }),
+    );
+    expect(results).toEqual([
+      ["a", ["a.safetensors"]],
+      ["a", ["a.safetensors"]],
+      ["b", ["b.safetensors"]],
+    ]);
+    expect(calls).toHaveLength(6);
+  } finally {
+    a.stop(true);
+    b.stop(true);
+  }
+});

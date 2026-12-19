@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, ref, type Ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch, type Ref } from "vue";
 import { libraryFetch } from "../shared/roots";
 import type { GalleryLocation } from "../shared/gallery-route";
 import {
@@ -44,6 +44,17 @@ export function useLibrary(
   const folders = ref<Folder[]>([]);
   const rootFolders = ref<Folder[]>([]);
   const media = ref<GalleryItem[]>([]);
+  const scannedAt = ref(0);
+  // Page appends update this set incrementally. Replacing the list (for
+  // example, after removing a favorite) resets it to the new membership.
+  let loaded = new Set<string>();
+  watch(
+    media,
+    (items) => {
+      loaded = new Set(items.map((item) => item.path));
+    },
+    { flush: "sync" },
+  );
   const libraryId = ref("");
   const total = ref(0);
   const indexStatus = ref<GenerationIndexStatus | null>(null);
@@ -102,6 +113,7 @@ export function useLibrary(
         libraryId.value = result.libraryId;
         rootFolders.value = [];
       }
+      scannedAt.value = result.scannedAt;
       await hooks.reconcile(result.libraryId, task.signal);
       if (task.signal.aborted) return;
       folders.value = result.folders;
@@ -113,13 +125,6 @@ export function useLibrary(
       next.value = result.next;
       if (!folder && view === "folders" && !hasMediaFilters(filters))
         rootFolders.value = result.folders;
-      else if (!rootFolders.value.length) {
-        const topLevel = await fetchPage("", "folders", task.signal, {
-          prompt: "",
-          facets: {},
-        }).catch(() => null);
-        if (topLevel && !task.signal.aborted) rootFolders.value = topLevel.folders;
-      }
     } catch (cause) {
       if (!task.signal.aborted) error.value = (cause as Error).message;
     } finally {
@@ -143,8 +148,9 @@ export function useLibrary(
       const result = await fetchPage(folder, view, task.signal, filters, next.value);
       if (task.signal.aborted) return;
       if (result.libraryId !== libraryId.value) return void loadFolder();
-      const loaded = new Set(media.value.map((item) => item.path));
+      scannedAt.value = result.scannedAt;
       media.value.push(...result.items.filter((item) => !loaded.has(item.path)));
+      for (const item of result.items) loaded.add(item.path);
       next.value = result.next;
     } catch {
       if (!task.signal.aborted) loadMoreError.value = "More items could not be loaded.";
@@ -163,6 +169,7 @@ export function useLibrary(
   return {
     folders,
     rootFolders,
+    scannedAt,
     media,
     libraryId,
     total,

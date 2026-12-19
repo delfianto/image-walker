@@ -533,7 +533,7 @@ export async function localModelCatalog(
   if (!force && slot.value && Date.now() - slot.value.scannedAt < catalogTtlMs) {
     return slot.value;
   }
-  if (!force && slot.pending) return slot.pending;
+  if (slot.pending) return slot.pending;
   const job = scanLocalCatalog(roots).then((result) => {
     catalogCache.set(key, { value: result });
     return result;

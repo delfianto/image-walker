@@ -1,8 +1,9 @@
 import { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readdir, realpath, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, realpath, rename, rm, stat, lstat } from "node:fs/promises";
 import { extname, join, relative, resolve, sep } from "node:path";
 import sharp from "sharp";
+import { forEachBounded, limitConcurrency } from "./concurrency";
 import {
   hasMediaFilters,
   type FacetKind,
@@ -45,7 +46,9 @@ function isWithin(root: string, path: string) {
 function preferredCover(candidate: MediaItem, current: MediaItem | null) {
   if (!current) return true;
   if (candidate.kind !== current.kind) return candidate.kind === "image";
-  return candidate.modified > current.modified;
+  return candidate.modified === current.modified
+    ? candidate.path < current.path
+    : candidate.modified > current.modified;
 }
 
 function readCursor(value: string | null, id: string): Cursor | null {
@@ -66,6 +69,31 @@ function readCursor(value: string | null, id: string): Cursor | null {
     // Invalid offsets are rejected by the caller.
   }
   return null;
+}
+
+function pageRanges(cursor: Cursor | null, wall: boolean, filtered: boolean) {
+  // A mixed DESC/ASC order cannot use a single tuple comparison.
+  // Merge disjoint index ranges so even a folder of equal timestamps
+  // can seek straight to the next path. Run expensive filters only once.
+  const ranges: string[] = [];
+  if (!cursor) ranges.push("1");
+  else if (filtered) {
+    const after =
+      "(modified < $afterModified OR (modified = $afterModified AND path > $afterPath))";
+    ranges.push(
+      wall
+        ? `modified <= $afterModified AND ${after}`
+        : `folder >= $afterFolder AND (folder > $afterFolder OR ${after})`,
+    );
+  } else {
+    const same = wall ? "" : "folder = $afterFolder AND ";
+    ranges.push(
+      same + "modified = $afterModified AND path > $afterPath",
+      same + "modified < $afterModified",
+    );
+    if (!wall) ranges.push("folder > $afterFolder");
+  }
+  return ranges;
 }
 
 export class LibraryError extends Error {
@@ -141,7 +169,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
       count = excluded.count, cover = excluded.cover, seen = excluded.seen
   `);
   const writeSnapshot = db.transaction(
-    (root: string, directories: Directory[], items: IndexedMedia[], seen: number) => {
+    (root: string, directories: Directory[], items: Map<string, IndexedMedia>, seen: number) => {
       db.query("INSERT OR IGNORE INTO libraries VALUES (?, ?)").run(root, randomUUID());
       if (rootRecord.get()?.root !== root) {
         db.exec(
@@ -151,7 +179,7 @@ export async function openLibrary(source: string | undefined, storage: string) {
       }
       const previews = new Map<string, { count: number; cover: MediaItem | null }>();
       for (const folder of directories) previews.set(folder.path, { count: 0, cover: null });
-      for (const item of items) {
+      for (const item of items.values()) {
         const preview = previews.get(item.folder);
         if (!preview) continue;
         preview.count++;
@@ -173,7 +201,19 @@ export async function openLibrary(source: string | undefined, storage: string) {
           }
         }
       }
-      for (const item of items) {
+      // Consume the scan map after rolling up covers. Leave unchanged rows and
+      // their secondary indexes untouched, even on a forced refresh.
+      const removed: string[] = [];
+      for (const { path, file_version } of db
+        .query<{ path: string; file_version: string }, []>("SELECT path,file_version FROM media")
+        .iterate()) {
+        const current = items.get(path);
+        if (!current) removed.push(path);
+        else if (current.version === file_version) items.delete(path);
+      }
+      const remove = db.query("DELETE FROM media WHERE path = ?");
+      for (const path of removed) remove.run(path);
+      for (const item of items.values()) {
         putMedia.run(
           item.path,
           item.name,
@@ -185,29 +225,16 @@ export async function openLibrary(source: string | undefined, storage: string) {
           item.version,
         );
       }
-      db.query("DELETE FROM media WHERE seen != ?").run(seen);
+
       db.query("DELETE FROM folders WHERE seen != ?").run(seen);
       db.query("DELETE FROM folder_previews WHERE seen != ?").run(seen);
+      return removed.length > 0 || items.size > 0;
     },
   );
 
   let activeScan: Promise<void> | undefined;
   let lastScan = 0;
   let root: string | undefined;
-  const prefetched = new Set<string>();
-
-  function prefetchVisibleItems(items: MediaItem[]) {
-    const currentRoot = root;
-    if (!currentRoot) return;
-    for (const item of items.slice(0, 12)) {
-      if (item.kind !== "image") continue;
-      const key = `${item.path}:${item.modified}:${item.bytes}`;
-      if (prefetched.has(key)) continue;
-      prefetched.add(key);
-      void mediaInspection(join(currentRoot, item.path), item.name, item.kind).catch(() => {});
-    }
-  }
-
   async function refresh(force: boolean) {
     if (!source) throw new LibraryError("No media folder has been configured.", 503);
     const scanStarted = Math.max(Date.now(), lastScan + 1);
@@ -218,23 +245,25 @@ export async function openLibrary(source: string | undefined, storage: string) {
       throw new LibraryError("The media folder and gallery data directory must be separate.", 503);
     }
     const directories: Directory[] = [{ path: "", name: "Library", parent: null }];
-    const items: IndexedMedia[] = [];
+    const items = new Map<string, IndexedMedia>();
     for (const folder of directories) {
       try {
-        const entries = await readdir(join(currentRoot, folder.path), { withFileTypes: true });
-        for (const entry of entries) {
-          if (entry.name.startsWith(".")) continue;
+        const directory = join(currentRoot, folder.path);
+        if (folder.path && (await realpath(directory)) !== directory) continue;
+        const entries = await readdir(directory, { withFileTypes: true });
+        await forEachBounded(entries, 16, async (entry) => {
+          if (entry.name.startsWith(".")) return;
           const path = join(folder.path, entry.name);
           if (entry.isDirectory()) {
             directories.push({ path, name: entry.name, parent: folder.path });
-            continue;
+            return;
           }
           const extension = extname(entry.name).toLowerCase();
-          if (!entry.isFile() || (!images.has(extension) && !videos.has(extension))) continue;
+          if (!entry.isFile() || (!images.has(extension) && !videos.has(extension))) return;
           try {
-            const info = await stat(join(currentRoot, path));
-            if (!info.isFile()) continue;
-            items.push({
+            const info = await lstat(join(currentRoot, path));
+            if (!info.isFile()) return;
+            items.set(path, {
               path,
               name: entry.name,
               folder: folder.path,
@@ -246,17 +275,17 @@ export async function openLibrary(source: string | undefined, storage: string) {
           } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
           }
-        }
+        });
       } catch (error) {
         if (folder.path === "" || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
         // A directory was removed during the walk. Its contents can be picked up on the next scan.
       }
     }
-    writeSnapshot.immediate(currentRoot, directories, items, scanStarted);
+    const changed =
+      writeSnapshot.immediate(currentRoot, directories, items, scanStarted) || root !== currentRoot;
     root = currentRoot;
-    lastScan = scanStarted;
-    if (force) generationIndex.retryFailed();
-    generationIndex.schedule(currentRoot);
+    lastScan = Math.max(scanStarted, Date.now());
+    generationIndex.schedule(currentRoot, changed, force);
   }
 
   function ensureCurrent(force = false) {
@@ -331,14 +360,36 @@ export async function openLibrary(source: string | undefined, storage: string) {
   const findFolder = db.query<{ path: string }, [string]>(
     "SELECT path FROM folders WHERE path = ?",
   );
+  const subtreeCount = db.query<{ count: number }, [string]>(
+    "SELECT count FROM folder_previews WHERE path=?",
+  );
   const subfolders = db.query<
-    { path: string; name: string; count: number; cover: string | null },
+    Omit<MediaItem, "path"> & {
+      folderPath: string;
+      folderName: string;
+      count: number;
+      path: string | null;
+      version: string;
+    },
     [string]
   >(`
-    SELECT f.path, f.name, p.count, p.cover FROM folders f
-    JOIN folder_previews p ON p.path = f.path
+    SELECT f.path AS folderPath, f.name AS folderName, p.count,
+      m.path, m.name, m.folder, m.kind, m.modified, m.bytes, m.file_version AS version
+    FROM folders f JOIN folder_previews p ON p.path = f.path
+    LEFT JOIN media m ON m.path=p.cover
     WHERE f.parent = ? ORDER BY f.name COLLATE NOCASE, f.path
   `);
+
+  function folderCards(parent: string) {
+    return subfolders
+      .all(parent)
+      .map(({ folderPath, folderName, count, path, version, ...media }) => ({
+        path: folderPath,
+        name: folderName,
+        count,
+        cover: path === null ? null : { ...media, path, revision: revision(version) },
+      }));
+  }
 
   async function browse(
     folder: string,
@@ -349,19 +400,15 @@ export async function openLibrary(source: string | undefined, storage: string) {
   ): Promise<LibraryPage> {
     await ensureCurrent(refresh);
     if (!findFolder.get(folder)) throw new LibraryError("This folder could not be found.", 404);
-    const cursor = readCursor(cursorValue, libraryId());
+    const id = libraryId();
+    const cursor = readCursor(cursorValue, id);
     if (cursorValue && !cursor) throw new LibraryError("This page could not be loaded.", 400);
     const filtered = hasMediaFilters(filters);
     const predicate = mediaPredicate(folder, view !== "folders" || filtered, filters);
     const wall = view === "wall";
-    const after =
-      "(modified < $afterModified OR (modified = $afterModified AND path > $afterPath))";
-    const untilCursor = wall
-      ? `($afterPath IS NULL OR ${after})`
-      : `($afterPath IS NULL OR folder > $afterFolder OR (folder = $afterFolder AND ${after}))`;
+    const ranges = pageRanges(cursor, wall, filtered);
     const order = wall ? "modified DESC, path" : "folder, modified DESC, path";
-    const items = db
-      .query<GalleryItem, Record<string, string | number | null>>(`
+    const select = `
       SELECT path, name, folder, kind, modified, bytes, file_version AS revision, ${favoriteMatch} AS favorite,
       ${ratingValue} AS rating,
       ${membershipValue} AS groups,
@@ -370,14 +417,19 @@ export async function openLibrary(source: string | undefined, storage: string) {
       json_extract(summary.settings,'$.model') AS model
       FROM media LEFT JOIN (SELECT path AS summary_path,settings FROM generation_metadata) summary
       ON summary.summary_path=media.path WHERE ${predicate.sql}
-      AND ${untilCursor}
-      ORDER BY ${order} LIMIT $limit
-    `)
+    `;
+    const query = ranges.map((range) => select + " AND " + range).join(" UNION ALL ");
+    const items = db
+      .query<GalleryItem, Record<string, string | number | null>>(
+        `${query} ORDER BY ${order} LIMIT $limit`,
+      )
       .all({
         ...predicate.values,
-        ...(wall ? {} : { afterFolder: cursor?.folder ?? null }),
-        afterModified: cursor?.modified ?? 0,
-        afterPath: cursor?.path ?? null,
+        ...(cursor && {
+          ...(wall ? {} : { afterFolder: cursor.folder }),
+          afterModified: cursor.modified,
+          afterPath: cursor.path,
+        }),
         limit: pageSize + 1,
       });
     const hasNext = items.length > pageSize;
@@ -387,13 +439,13 @@ export async function openLibrary(source: string | undefined, storage: string) {
       item.revision = revision(item.revision);
       item.favorite = Boolean(item.favorite);
     }
-    prefetchVisibleItems(items);
+
     const last = items.at(-1);
     const next =
       hasNext && last
         ? Buffer.from(
             JSON.stringify({
-              libraryId: libraryId(),
+              libraryId: id,
               folder: last.folder,
               modified: last.modified,
               path: last.path,
@@ -402,23 +454,20 @@ export async function openLibrary(source: string | undefined, storage: string) {
         : null;
     return {
       folder,
-      libraryId: libraryId(),
+      libraryId: id,
+      scannedAt: lastScan,
       location: resolve(source ?? "", folder),
-      folders:
-        view !== "folders" || cursor || filtered
-          ? []
-          : subfolders.all(folder).map(({ cover, ...entry }) => ({
-              ...entry,
-              cover: cover ? findMedia.get(cover) : null,
-            })),
+      folders: view === "folders" && !cursor && !filtered ? folderCards(folder) : [],
       items,
       next,
       total:
-        db
-          .query<{ count: number }, Record<string, string | number | null>>(
-            `SELECT count(*) AS count FROM media WHERE ${predicate.sql}`,
-          )
-          .get(predicate.values)?.count ?? 0,
+        !filtered && view !== "folders"
+          ? subtreeCount.get(folder)!.count
+          : (db
+              .query<{ count: number }, Record<string, string | number | null>>(
+                `SELECT count(*) AS count FROM media WHERE ${predicate.sql}`,
+              )
+              .get(predicate.values)?.count ?? 0),
       generationIndex: generationIndex.status(),
     };
   }
@@ -446,33 +495,35 @@ export async function openLibrary(source: string | undefined, storage: string) {
   }
 
   const pending = new Map<string, Promise<string>>();
-  const active = new Set<Promise<void>>();
+  const runThumbnail = limitConcurrency(maxThumbnailJobs);
+  let trimming: Promise<void> | undefined;
   let cacheWrites = 0;
 
   async function trimCache() {
     const entries = await readdir(cachePath);
     const thumbnails = entries.filter((entry) => entry.endsWith(".webp"));
     if (thumbnails.length <= maxCachedThumbnails) return;
-    const files = await Promise.all(
-      thumbnails.map(async (entry) => {
-        const path = join(cachePath, entry);
-        return { path, modified: (await stat(path).catch(() => null))?.mtimeMs ?? 0 };
-      }),
-    );
+    const files: { path: string; modified: number }[] = [];
+    await forEachBounded(thumbnails, 16, async (entry) => {
+      const path = join(cachePath, entry);
+      const info = await stat(path).catch(() => null);
+      if (info) files.push({ path, modified: info.mtimeMs });
+    });
     files.sort((left, right) => left.modified - right.modified);
-    await Promise.all(
-      files.slice(0, files.length - maxCachedThumbnails).map(({ path }) =>
-        Bun.file(path)
+    await forEachBounded(
+      files.slice(0, Math.max(0, files.length - maxCachedThumbnails)),
+      8,
+      async ({ path }) => {
+        await Bun.file(path)
           .delete()
-          .catch(() => {}),
-      ),
+          .catch(() => {});
+      },
     );
   }
 
   async function buildThumbnail(file: string, item: MediaItem, destination: string) {
     if (await Bun.file(destination).exists()) return destination;
-    while (active.size >= maxThumbnailJobs) await Promise.race(active);
-    const work = async () => {
+    return runThumbnail(async () => {
       const output =
         item.kind === "video"
           ? await videoPoster(
@@ -491,17 +542,14 @@ export async function openLibrary(source: string | undefined, storage: string) {
       } finally {
         await rm(staging, { force: true });
       }
-    };
-    const job = work();
-    const finished = job.catch(() => {});
-    active.add(finished);
-    try {
-      await job;
-      if (cacheWrites++ % 512 === 0) void trimCache().catch(console.error);
+      if (cacheWrites++ % 512 === 0 && !trimming)
+        trimming = trimCache()
+          .catch(console.error)
+          .finally(() => {
+            trimming = undefined;
+          });
       return destination;
-    } finally {
-      active.delete(finished);
-    }
+    });
   }
 
   async function thumbnail(path: string) {

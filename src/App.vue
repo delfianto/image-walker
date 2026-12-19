@@ -13,16 +13,19 @@ import { provideFavorites } from "./favorites";
 import GallerySidebar from "./components/GallerySidebar.vue";
 import GalleryHeader from "./components/GalleryHeader.vue";
 import GalleryResults from "./components/GalleryResults.vue";
-import CollectionsPage from "./components/CollectionsPage.vue";
-import ModelExplorer from "./components/ModelExplorer.vue";
-import PromptLibrary from "./components/PromptLibrary.vue";
-import ReviewHistory from "./components/ReviewHistory.vue";
-import DuplicateReview from "./components/DuplicateReview.vue";
-import Analytics from "./components/Analytics.vue";
 import SelectionBar from "./components/SelectionBar.vue";
 import MediaPreview from "./components/MediaPreview.vue";
-import Comparison from "./components/Comparison.vue";
 import Workspace from "./components/Workspace.vue";
+
+import { lazyView } from "./lazy-view";
+
+const CollectionsPage = lazyView(() => import("./components/CollectionsPage.vue"));
+const ModelExplorer = lazyView(() => import("./components/ModelExplorer.vue"));
+const PromptLibrary = lazyView(() => import("./components/PromptLibrary.vue"));
+const ReviewHistory = lazyView(() => import("./components/ReviewHistory.vue"));
+const DuplicateReview = lazyView(() => import("./components/DuplicateReview.vue"));
+const Analytics = lazyView(() => import("./components/Analytics.vue"));
+const Comparison = lazyView(() => import("./components/Comparison.vue"));
 
 const route = ref(readLocation());
 const library = useLibrary(route, {
@@ -159,7 +162,11 @@ useKeys(review.shortcuts, (key, path) => {
     :class="{ collapsed, 'hide-hearts': !hearts }"
     :style="{ '--density': size / 100 }"
   >
-    <GallerySidebar :root-folders="rootFolders" :selected="selected" />
+    <GallerySidebar
+      :root-folders="rootFolders"
+      :scanned-at="library.scannedAt.value"
+      :selected="selected"
+    />
     <main
       id="library-content"
       tabindex="-1"

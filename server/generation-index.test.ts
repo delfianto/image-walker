@@ -65,6 +65,24 @@ test("backfills generation facets and full-text search, then invalidates changed
       height: 12,
       model: "Pine",
     });
+    const bucket = [
+      "Longest side · Under 768 px",
+      "Longest side · 1536 px and up",
+      "Sampler · Euler",
+    ];
+    expect((await library.browse("work", "wall", null, false, { ...empty, bucket })).total).toBe(2);
+    const catalog = (await library.workspace({
+      action: "modelCatalog",
+      libraryId: page.libraryId,
+      href: "/folders/work",
+    })) as {
+      models: { name: string; amount: number; totalAmount: number; cover: { path: string } }[];
+    };
+    expect(catalog.models.find((m) => m.name === "Pine")).toMatchObject({
+      amount: 1,
+      totalAmount: 2,
+      cover: { path: "work/a.png" },
+    });
     await library.setFavorites({
       libraryId: page.libraryId,
       items: page.items.filter((item) => item.path === "work/a.png"),

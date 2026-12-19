@@ -27,6 +27,7 @@ export function readLibraryView(value: string | null): LibraryView {
 }
 
 export interface MediaItem {
+  revision?: string;
   path: string;
   name: string;
   folder: string;
@@ -65,6 +66,7 @@ export interface GalleryItem extends MediaItem {
 }
 
 export interface LibraryPage {
+  scannedAt: number;
   libraryId: string;
   folder: string;
   location: string;
@@ -81,7 +83,7 @@ export function mediaUrl(
   root?: string,
 ) {
   return rooted(
-    `/api/${action}?${new URLSearchParams({ path: item.path, v: "revision" in item ? String(item.revision) : `${item.modified}-${item.bytes}` })}`,
+    `/api/${action}?${new URLSearchParams({ path: item.path, v: item.revision ?? `${item.modified}-${item.bytes}` })}`,
     root,
   );
 }

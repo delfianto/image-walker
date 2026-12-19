@@ -84,12 +84,18 @@ export function mediaPredicate(
     values.end = folder + "0";
   }
 
-  for (const [index, key] of (filters.bucket ?? []).entries()) {
+  const buckets = new Map<string, string[]>();
+  for (const key of filters.bucket ?? []) {
     const match = bucketPredicate(key);
-    if (match) {
-      conditions.push(match.sql.replace("$bucket", "$bucket" + index));
-      values["bucket" + index] = match.label;
-    } else conditions.push("0");
+    if (!match) conditions.push("0");
+    else buckets.set(match.query, [...(buckets.get(match.query) ?? []), match.label]);
+  }
+  for (const [index, [query, labels]] of [...buckets].entries()) {
+    const key = "bucket" + index;
+    conditions.push(
+      `media.path IN (SELECT path FROM (${query}) WHERE label IN (SELECT value FROM json_each($${key})))`,
+    );
+    values[key] = JSON.stringify(labels);
   }
   if (filters.favorite) conditions.push(favoriteMatch);
   for (const key of ["tag", "collection"] as const) {
@@ -266,8 +272,10 @@ export function openGenerationIndex(db: Database) {
     INSERT OR IGNORE INTO generation_media_values(media_path, value_id)
     SELECT ?, id FROM generation_values WHERE kind = ? AND name = ?
   `);
+  let counts: Omit<GenerationIndexStatus, "running"> | undefined;
   const saveBatch = db.transaction((root: string, rows: IndexedMedia[]) => {
     if (getRoot.get()?.root !== root) return;
+    const added = { indexed: 0, withMetadata: 0, failed: 0 };
     for (const row of rows) {
       if (version.get(row.path)?.file_version !== row.file_version) continue;
       const generation = row.generation;
@@ -293,6 +301,9 @@ export function openGenerationIndex(db: Database) {
         }),
       );
       if (!result.changes) continue;
+      added.indexed++;
+      if (generation?.source != null) added.withMetadata++;
+      if (row.failed) added.failed++;
       if (row.width && row.height)
         db.query("INSERT INTO image_sizes VALUES(?,?,?)").run(row.path, row.width, row.height);
       if (!generation) continue;
@@ -337,6 +348,7 @@ export function openGenerationIndex(db: Database) {
         linkValue.run(row.path, kind, value);
       }
     }
+    return added;
   });
 
   async function inspect(root: string, row: PendingMedia): Promise<IndexedMedia | null> {
@@ -378,7 +390,12 @@ export function openGenerationIndex(db: Database) {
           );
           for (const result of group) if (result) results.push(result);
         }
-        saveBatch.immediate(root, results);
+        const added = saveBatch.immediate(root, results);
+        if (counts && added) {
+          counts.indexed += added.indexed;
+          counts.withMetadata += added.withMetadata;
+          counts.failed += added.failed;
+        }
       }
     }
     db.exec(`DELETE FROM generation_values WHERE NOT EXISTS (
@@ -386,7 +403,15 @@ export function openGenerationIndex(db: Database) {
     )`);
   }
 
-  function schedule(root: string) {
+  function schedule(root: string, changed = true, retryFailed = false) {
+    const retried =
+      retryFailed && db.query("DELETE FROM generation_metadata WHERE failed = 1").run().changes > 0;
+    // A no-op scan should neither restart an active backfill nor walk a
+    // complete metadata index again. Incomplete idle scans still retry.
+    if (!changed && !retried && (worker || (counts && counts.indexed === counts.total))) return;
+    // Refresh can remove or invalidate rows. Recount once per snapshot,
+    // then advance only by successfully committed inserts.
+    counts = undefined;
     scheduledRoot = root;
     worker ??= drain()
       .catch(console.error)
@@ -403,7 +428,8 @@ export function openGenerationIndex(db: Database) {
     WHERE ${indexedKinds}
   `);
   function status(): GenerationIndexStatus {
-    return { ...progress.get()!, running: Boolean(worker) };
+    counts ??= progress.get()!;
+    return { ...counts, running: Boolean(worker) };
   }
 
   function options(folder: string, kind: FacetKind, search: string, filters: MediaFilters) {
@@ -423,6 +449,5 @@ export function openGenerationIndex(db: Database) {
     schedule,
     status,
     options,
-    retryFailed: () => db.exec("DELETE FROM generation_metadata WHERE failed = 1"),
   };
 }
