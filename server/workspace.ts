@@ -29,6 +29,7 @@ export function openWorkspace(
   revision: (v: string) => string,
   ensure: () => Promise<void>,
   original: (path: string) => Promise<{ file: string; item: MediaItem }>,
+  waitForWriter: () => Promise<void> | undefined,
 ) {
   db.transaction(() =>
     db.exec(`
@@ -74,9 +75,9 @@ export function openWorkspace(
         }
       : null;
   }
-  const similarity = similarityStore(db, original, resolve, checked);
-  const duplicates = visualJobs(db, original, resolve);
-  const prompts = promptStore(db, checked, original, resolve);
+  const similarity = similarityStore(db, original, resolve, checked, waitForWriter);
+  const duplicates = visualJobs(db, original, resolve, waitForWriter);
+  const prompts = promptStore(db, checked, original, resolve, waitForWriter);
   const change = db.transaction((id: string, input: Record<string, unknown>) => {
     const { action, kind, items } = input;
     if (action === "searches")

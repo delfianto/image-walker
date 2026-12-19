@@ -4,7 +4,12 @@ import sharp from "sharp";
 import type { GalleryItem } from "../shared/library";
 import { mediaVersion } from "./metadata";
 import { invalid } from "./workspace";
+import { background } from "./background";
+import { limitConcurrency } from "./concurrency";
+import type { DuplicatePage } from "./duplicate-matches";
 import { scope } from "./explore";
+
+const runReview = limitConcurrency(2);
 
 export async function fingerprint(file: string) {
   const pixels = await sharp(file)
@@ -33,13 +38,13 @@ type FileRow = {
   candidate: number;
   exact: string | null;
   visual: string | null;
-  bytes: number;
 };
 type Inspect = (row: FileRow, file: string, signal: AbortSignal) => Promise<() => void>;
 export function visualJobs(
   db: Database,
   original: (path: string) => Promise<{ file: string }>,
   resolve: (path: string, version: string) => GalleryItem | null,
+  waitForWriter: () => Promise<void> | undefined,
 ) {
   db.exec(`CREATE TABLE IF NOT EXISTS fingerprints(library_id TEXT,path TEXT,version TEXT,exact TEXT,visual TEXT,PRIMARY KEY(library_id,path)) WITHOUT ROWID;
  CREATE TABLE IF NOT EXISTS dismissed(library_id TEXT,pair TEXT,PRIMARY KEY(library_id,pair)) WITHOUT ROWID;
@@ -49,40 +54,59 @@ export function visualJobs(
  CREATE INDEX IF NOT EXISTS media_sizes ON media(bytes);`);
   const progress = { running: false, total: 0, done: 0, failed: 0, paused: false };
   let controller: AbortController | undefined;
-  async function scan(rows: FileRow[], inspect: Inspect) {
+  const batch = db.query<
+    FileRow,
+    [string, string]
+  >(`SELECT media.path,media.kind,media.file_version AS version,exact,visual,
+    EXISTS(SELECT 1 FROM media other WHERE other.bytes=media.bytes AND other.path<>media.path) AS candidate
+    FROM media LEFT JOIN fingerprints f ON f.library_id=? AND media.path=f.path AND f.version=media.file_version
+    WHERE media.path>? ORDER BY media.path LIMIT 128`);
+  async function scan(id: string, inspect: Inspect) {
     if (progress.running) return;
     controller = new AbortController();
     const signal = controller.signal;
     Object.assign(progress, {
       running: true,
-      total: rows.length,
+      total: db.query<{ n: number }, []>("SELECT count(*) n FROM media").get()!.n,
       done: 0,
       failed: 0,
       paused: false,
     });
     try {
-      for (const row of rows) {
-        if (signal.aborted) break;
-        try {
-          const { file } = await original(row.path);
-          if (mediaVersion(await stat(file)) !== row.version) throw new Error();
-          const commit = await inspect(row, file, signal);
+      let cursor = "";
+      while (!signal.aborted) {
+        const rows = batch.all(id, cursor);
+        if (!rows.length) break;
+        cursor = rows.at(-1)!.path;
+        for (const row of rows) {
           if (signal.aborted) break;
-          if (mediaVersion(await stat(file)) !== row.version) throw new Error();
-          commit();
-        } catch {
-          if (signal.aborted) break;
-          progress.failed++;
+          if ((row.kind !== "image" || row.visual) && (!row.candidate || row.exact)) {
+            progress.done++;
+            continue;
+          }
+          try {
+            const { file } = await original(row.path);
+            if (mediaVersion(await stat(file)) !== row.version) throw new Error();
+            const commit = await inspect(row, file, signal);
+            await waitForWriter();
+            if (signal.aborted) break;
+            if (mediaVersion(await stat(file)) !== row.version) throw new Error();
+            commit();
+          } catch {
+            if (signal.aborted) break;
+            progress.failed++;
+          }
+          progress.done++;
+          if (progress.done % 12 === 0) await Bun.sleep(5);
         }
-        progress.done++;
-        if (progress.done % 12 === 0) await Bun.sleep(5);
+        await Bun.sleep(1);
       }
     } finally {
       progress.running = false;
       progress.paused = signal.aborted;
     }
   }
-  function duplicates(id: string, input: Record<string, unknown>) {
+  async function duplicates(id: string, input: Record<string, unknown>) {
     const { sql, values } = scope(input);
     if (input.command === "pause") controller?.abort();
     if (input.command === "dismiss") {
@@ -90,89 +114,42 @@ export function visualJobs(
       db.query("INSERT OR IGNORE INTO dismissed VALUES(?,?)").run(id, input.pair);
     }
     if (input.command === "start" && !progress.running) {
-      const rows = db
-        .query<
-          FileRow,
-          [string]
-        >(`SELECT media.path,media.kind,media.file_version AS version,exact,visual,
-    EXISTS(SELECT 1 FROM media other WHERE other.bytes=media.bytes AND other.path<>media.path) AS candidate
-    FROM media LEFT JOIN fingerprints f ON f.library_id=? AND media.path=f.path AND f.version=media.file_version
-    WHERE (media.kind='image' AND visual IS NULL) OR (candidate AND exact IS NULL) ORDER BY media.path`)
-        .all(id);
-      void scan(rows, async (row, file, signal) => {
+      void scan(id, async (row, file, signal) => {
         const exact = row.exact ?? (row.candidate ? await digest(file, signal) : null);
         const visual =
           row.visual ?? (row.kind === "image" ? await fingerprint(file).catch(() => null) : null);
         return () => {
-          db.query("INSERT OR REPLACE INTO fingerprints VALUES(?,?,?,?,?)").run(
+          db.query(`INSERT OR REPLACE INTO fingerprints
+            SELECT ?,path,file_version,?,? FROM media WHERE path=? AND file_version=?`).run(
             id,
-            row.path,
-            row.version,
             exact,
             visual,
+            row.path,
+            row.version,
           );
           if (!visual && row.kind === "image") throw new Error();
         };
-      });
+      }).catch(console.error);
     }
     if (input.command === "status") return { progress };
-    const rows = db
-      .query<
-        FileRow,
-        Record<string, string | number | null>
-      >(`SELECT media.path,media.file_version AS version,media.bytes,f.exact,f.visual FROM media
-    JOIN fingerprints f ON media.path=f.path AND f.version=media.file_version AND f.library_id=$lib WHERE ${sql} ORDER BY media.path`)
-      .all({ ...values, lib: id });
-    const dismissed = new Set(
-      db
-        .query<{ pair: string }, [string]>("SELECT pair FROM dismissed WHERE library_id=?")
-        .all(id)
-        .map((r) => r.pair),
+    const offset = Math.max(0, Math.trunc(Number(input.offset) || 0));
+    const filter = typeof input.type === "string" ? input.type : "";
+    const scanning = progress.running;
+    const page = await runReview(() =>
+      background<DuplicatePage>(new URL("./duplicate-worker.ts", import.meta.url), {
+        database: db.filename,
+        id,
+        sql,
+        values,
+        offset,
+        filter,
+      }),
     );
-    const groups = new Map<string, FileRow[]>();
-    const buckets = new Map<string, FileRow[]>();
-    const matches: { type: string; pair: string; count: number; items: GalleryItem[] }[] = [];
-    const offset = Math.max(0, Number(input.offset) || 0);
-    let total = 0;
-    function push(type: string, a: FileRow, b: FileRow, count = 2) {
-      const pair = Bun.SHA256.hash(
-        JSON.stringify([type, a.path, a.version, b.path, b.version]),
-        "hex",
-      );
-      if (dismissed.has(pair) || total++ < offset || matches.length >= 24) return;
-      const items = [resolve(a.path, a.version), resolve(b.path, b.version)];
-      if (items[0] && items[1]) matches.push({ type, pair, count, items: [items[0], items[1]] });
-    }
-    for (const row of rows) {
-      if (row.exact) {
-        const group = groups.get(row.exact) ?? [];
-        group.push(row);
-        groups.set(row.exact, group);
-        if (group.length > 1) continue;
-      }
-      if (!row.visual) continue;
-      const candidates = new Set<FileRow>();
-      // Five bands guarantee a matching band for fingerprints up to four bits apart.
-      for (let i = 0; i < 5; i++) {
-        const band = i + ":" + row.visual.slice(i * 13, i * 13 + 13);
-        const list = buckets.get(band) ?? [];
-        for (const v of list) candidates.add(v);
-        if (list.length < 32) list.push(row);
-        buckets.set(band, list);
-      }
-      for (const other of candidates) {
-        let distance = 0;
-        for (let i = 0; i < 64 && distance <= 4; i++)
-          if (row.visual[i] !== other.visual![i]) distance++;
-        if (distance <= 4) {
-          push("Possible match", other, row);
-          break;
-        }
-      }
-    }
-    for (const group of groups.values())
-      for (let i = 1; i < group.length; i++) push("Exact copy", group[0], group[i], group.length);
-    return { matches, total, progress, indexed: rows.length };
+    const matches = page.matches.flatMap((pair) => {
+      const [a, b] = pair.items.map((item) => resolve(item.path, item.version));
+      return a && b ? [{ ...pair, items: [a, b] }] : [];
+    });
+    return { ...page, matches, progress: { ...progress, running: scanning || progress.running } };
   }
   return duplicates;
 }

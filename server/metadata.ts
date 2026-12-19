@@ -1,4 +1,5 @@
-import type { Stats } from "node:fs";
+import { mediaVersion } from "./media-version";
+export { mediaVersion } from "./media-version";
 import { stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parse } from "exifr";
@@ -146,10 +147,6 @@ async function inspectVideo(file: string, name: string): Promise<Inspection> {
 
 const cache = new Map<string, Inspection>();
 const pending = new Map<string, Promise<Inspection>>();
-
-export function mediaVersion({ dev, ino, size, mtimeMs, ctimeMs }: Stats) {
-  return JSON.stringify([dev, ino, size, mtimeMs, ctimeMs]);
-}
 
 export async function mediaInspection(
   file: string,

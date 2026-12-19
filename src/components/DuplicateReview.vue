@@ -30,6 +30,7 @@ const loadError = ref("");
 
 let timer: number | undefined;
 let closed = false;
+let sequence = 0;
 
 const formatBytes = (bytes: number) => {
   if (bytes <= 0) return "0 B";
@@ -41,35 +42,42 @@ const formatBytes = (bytes: number) => {
 
 async function update(command = "", pair = "") {
   if (!props.library.libraryId.value) return;
+  const current = ++sequence;
   window.clearTimeout(timer);
   if (command && command !== "status") busyAction.value = true;
   loadError.value = "";
   try {
     const data = await api<Result>("duplicates", {
       command,
+      type: typeFilter.value,
       pair,
       offset: offset.value,
       href: galleryHref(route.value),
     });
-    if (closed) return;
+    if (closed || sequence !== current) return;
     if (command === "status" && result.value) {
       result.value.progress = data.progress;
       if (!data.progress.running) return update();
     } else {
+      if (offset.value && offset.value >= data.total) {
+        offset.value = Math.max(0, Math.floor((data.total - 1) / 24) * 24);
+        return update();
+      }
       result.value = data;
     }
     if (data.progress.running) {
       timer = window.setTimeout(() => void update("status"), 600);
     }
   } catch (err) {
-    if (!closed) loadError.value = err instanceof Error ? err.message : "Scan failed.";
+    if (!closed && sequence === current)
+      loadError.value = err instanceof Error ? err.message : "Scan failed.";
   } finally {
-    busyAction.value = false;
+    if (sequence === current) busyAction.value = false;
   }
 }
 
 watch(
-  [() => galleryHref(route.value), () => props.library.libraryId.value],
+  [() => galleryHref(route.value), () => props.library.libraryId.value, typeFilter],
   ([, id]) => {
     if (id) {
       offset.value = 0;
@@ -82,12 +90,6 @@ watch(
 onUnmounted(() => {
   closed = true;
   window.clearTimeout(timer);
-});
-
-const visibleMatches = computed(() => {
-  const list = result.value?.matches ?? [];
-  if (!typeFilter.value) return list;
-  return list.filter((g) => g.type === typeFilter.value);
 });
 
 const progressPercent = computed(() => {
@@ -137,7 +139,7 @@ const progressPercent = computed(() => {
       </div>
 
       <select
-        v-if="result && result.matches.length"
+        v-if="result && (result.matches.length || typeFilter)"
         v-model="typeFilter"
         class="model-select"
         aria-label="Filter match type"
@@ -159,7 +161,7 @@ const progressPercent = computed(() => {
       Checking duplicate index…
     </div>
 
-    <div v-else-if="!visibleMatches.length" class="notice">
+    <div v-else-if="!result.matches.length" class="notice">
       <Copy :size="28" />
       <h2>
         {{
@@ -189,7 +191,7 @@ const progressPercent = computed(() => {
 
     <template v-else>
       <div class="dup-pair-grid">
-        <article v-for="group in visibleMatches" :key="group.pair" class="dup-pair-card">
+        <article v-for="group in result.matches" :key="group.pair" class="dup-pair-card">
           <header class="dup-pair-header">
             <div class="dup-pair-badges">
               <span

@@ -460,6 +460,16 @@ h1 {
 .group-heading:hover {
   color: var(--color-primary);
 }
+.tile-probe {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  align-self: start;
+  min-width: 0;
+  border: 1px solid transparent;
+}
+.media-wall .tile-probe {
+  border: 0;
+}
 .media-card {
   display: block;
   border: 1px solid var(--line);

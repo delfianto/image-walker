@@ -10,6 +10,7 @@ export function promptStore(
   checked: (item: unknown) => Ref,
   original: (path: string) => Promise<{ file: string; item: MediaItem }>,
   resolve: (path: string, version: string) => GalleryItem | null,
+  waitForWriter: () => Promise<void> | undefined,
 ) {
   db.exec(`CREATE TABLE IF NOT EXISTS prompts(id TEXT PRIMARY KEY,library_id TEXT REFERENCES libraries(id),title TEXT,notes TEXT,tags TEXT,path TEXT,version TEXT,settings TEXT,workflow TEXT,created INTEGER,schema_version INTEGER);
  CREATE INDEX IF NOT EXISTS prompts_order ON prompts(library_id,created DESC)`);
@@ -143,6 +144,8 @@ export function promptStore(
     if (input.copy && !workflow) invalid("This source has no editable workflow.");
     if (Buffer.byteLength(settings) + Buffer.byteLength(workflow ?? "") > 5 * 1024 * 1024)
       invalid("Snapshot exceeds 5 MiB. Try saving without a workflow.");
+    await waitForWriter();
+    checked(input.item);
     db.query("INSERT INTO prompts VALUES(?,?,?,?,?,?,?,?,?,?,1)").run(
       crypto.randomUUID(),
       id,

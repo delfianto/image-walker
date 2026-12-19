@@ -36,10 +36,7 @@ const library = useLibrary(route, {
   refresh: () => refresh(),
 });
 const { libraryId, media, rootFolders, total, loading, next, loadingMore, loadMore } = library;
-const { collapsed, size, hearts } = useDisplay(
-  computed(() => route.value.view),
-  media,
-);
+const { collapsed, size, hearts } = useDisplay(computed(() => route.value.view));
 const selection = useSelection(media);
 const { selected, notice, clear } = selection;
 const comparison = usePins(library);

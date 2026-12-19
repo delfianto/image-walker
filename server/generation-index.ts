@@ -189,7 +189,7 @@ export function mediaPredicate(
   return { sql: conditions.join(" AND ") || "1", values };
 }
 
-export function openGenerationIndex(db: Database) {
+export function openGenerationIndex(db: Database, scanning: () => Promise<void> | undefined) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS generation_metadata (
       id INTEGER PRIMARY KEY,
@@ -390,6 +390,8 @@ export function openGenerationIndex(db: Database) {
           );
           for (const result of group) if (result) results.push(result);
         }
+        // Never block the HTTP thread on a worker holding SQLite's writer lock.
+        await scanning()?.catch(() => {});
         const added = saveBatch.immediate(root, results);
         if (counts && added) {
           counts.indexed += added.indexed;
@@ -398,6 +400,7 @@ export function openGenerationIndex(db: Database) {
         }
       }
     }
+    await scanning()?.catch(() => {});
     db.exec(`DELETE FROM generation_values WHERE NOT EXISTS (
       SELECT 1 FROM generation_media_values WHERE value_id = generation_values.id
     )`);

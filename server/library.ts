@@ -1,7 +1,8 @@
 import { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readdir, realpath, rename, rm, stat, lstat } from "node:fs/promises";
-import { extname, join, relative, resolve, sep } from "node:path";
+import { mkdir, readdir, realpath, rename, rm, stat } from "node:fs/promises";
+import { join, relative, resolve, sep } from "node:path";
+import { background } from "./background";
 import sharp from "sharp";
 import { forEachBounded, limitConcurrency } from "./concurrency";
 import {
@@ -27,28 +28,15 @@ import { resolveModelPreviewFile } from "./models";
 import { comfyRemotePreview } from "./comfy";
 import { videoCapabilities, videoPoster } from "./video";
 
-const images = new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif", ".tiff", ".tif"]);
-const videos = new Set([".mp4", ".webm", ".m4v", ".mov"]);
 const pageSize = 60;
 const rescanAfterMs = 60_000;
 const maxThumbnailJobs = 8;
 const maxCachedThumbnails = 15_000;
 
-type Directory = { path: string; name: string; parent: string | null };
 type Cursor = Pick<MediaItem, "folder" | "modified" | "path">;
-type IndexedMedia = MediaItem & { version: string };
-
 function isWithin(root: string, path: string) {
   const location = relative(root, path);
   return location === "" || (location !== ".." && !location.startsWith(`..${sep}`));
-}
-
-function preferredCover(candidate: MediaItem, current: MediaItem | null) {
-  if (!current) return true;
-  if (candidate.kind !== current.kind) return candidate.kind === "image";
-  return candidate.modified === current.modified
-    ? candidate.path < current.path
-    : candidate.modified > current.modified;
 }
 
 function readCursor(value: string | null, id: string): Cursor | null {
@@ -150,92 +138,15 @@ export async function openLibrary(source: string | undefined, storage: string) {
     if (!db.query<{ user_version: number }, []>("PRAGMA user_version").get()!.user_version)
       db.exec("PRAGMA user_version=1");
   }).immediate();
-  const generationIndex = openGenerationIndex(db);
-  const workspace = openWorkspace(db, libraryId, revision, ensureCurrent, original);
-
-  const rootRecord = db.query<{ root: string }, []>("SELECT root FROM library_root");
-  const putFolder = db.query(`
-    INSERT INTO folders VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET
-      name = excluded.name, parent = excluded.parent, seen = excluded.seen
-  `);
-  const putMedia = db.query(`
-    INSERT INTO media (path, name, folder, kind, modified, bytes, seen, file_version)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET
-      modified = excluded.modified, bytes = excluded.bytes, seen = excluded.seen,
-      file_version = excluded.file_version
-  `);
-  const putPreview = db.query(`
-    INSERT INTO folder_previews VALUES (?, ?, ?, ?) ON CONFLICT(path) DO UPDATE SET
-      count = excluded.count, cover = excluded.cover, seen = excluded.seen
-  `);
-  const writeSnapshot = db.transaction(
-    (root: string, directories: Directory[], items: Map<string, IndexedMedia>, seen: number) => {
-      db.query("INSERT OR IGNORE INTO libraries VALUES (?, ?)").run(root, randomUUID());
-      if (rootRecord.get()?.root !== root) {
-        db.exec(
-          "DELETE FROM media; DELETE FROM folders; DELETE FROM folder_previews; DELETE FROM library_root",
-        );
-        db.query("INSERT INTO library_root VALUES (?)").run(root);
-      }
-      const previews = new Map<string, { count: number; cover: MediaItem | null }>();
-      for (const folder of directories) previews.set(folder.path, { count: 0, cover: null });
-      for (const item of items.values()) {
-        const preview = previews.get(item.folder);
-        if (!preview) continue;
-        preview.count++;
-        if (preferredCover(item, preview.cover)) {
-          preview.cover = item;
-        }
-      }
-      // Process children first so each folder card represents its whole subtree.
-      for (const folder of directories.toReversed()) {
-        putFolder.run(folder.path, folder.name, folder.parent, seen);
-        const preview = previews.get(folder.path);
-        if (!preview) continue;
-        putPreview.run(folder.path, preview.count, preview.cover?.path ?? null, seen);
-        const parent = folder.parent === null ? undefined : previews.get(folder.parent);
-        if (parent) {
-          parent.count += preview.count;
-          if (preview.cover && preferredCover(preview.cover, parent.cover)) {
-            parent.cover = preview.cover;
-          }
-        }
-      }
-      // Consume the scan map after rolling up covers. Leave unchanged rows and
-      // their secondary indexes untouched, even on a forced refresh.
-      const removed: string[] = [];
-      for (const { path, file_version } of db
-        .query<{ path: string; file_version: string }, []>("SELECT path,file_version FROM media")
-        .iterate()) {
-        const current = items.get(path);
-        if (!current) removed.push(path);
-        else if (current.version === file_version) items.delete(path);
-      }
-      const remove = db.query("DELETE FROM media WHERE path = ?");
-      for (const path of removed) remove.run(path);
-      for (const item of items.values()) {
-        putMedia.run(
-          item.path,
-          item.name,
-          item.folder,
-          item.kind,
-          item.modified,
-          item.bytes,
-          seen,
-          item.version,
-        );
-      }
-
-      db.query("DELETE FROM folders WHERE seen != ?").run(seen);
-      db.query("DELETE FROM folder_previews WHERE seen != ?").run(seen);
-      return removed.length > 0 || items.size > 0;
-    },
-  );
-
   let activeScan: Promise<void> | undefined;
+  const waitForWriter = () => activeScan;
+  const generationIndex = openGenerationIndex(db, waitForWriter);
+  const workspace = openWorkspace(db, libraryId, revision, ensureCurrent, original, waitForWriter);
+
+  let forceRequested = false;
   let lastScan = 0;
   let root: string | undefined;
-  async function refresh(force: boolean) {
+  async function refresh() {
     if (!source) throw new LibraryError("No media folder has been configured.", 503);
     const scanStarted = Math.max(Date.now(), lastScan + 1);
     const currentRoot = await realpath(source).catch(() => {
@@ -244,57 +155,36 @@ export async function openLibrary(source: string | undefined, storage: string) {
     if (isWithin(currentRoot, dataPath)) {
       throw new LibraryError("The media folder and gallery data directory must be separate.", 503);
     }
-    const directories: Directory[] = [{ path: "", name: "Library", parent: null }];
-    const items = new Map<string, IndexedMedia>();
-    for (const folder of directories) {
-      try {
-        const directory = join(currentRoot, folder.path);
-        if (folder.path && (await realpath(directory)) !== directory) continue;
-        const entries = await readdir(directory, { withFileTypes: true });
-        await forEachBounded(entries, 16, async (entry) => {
-          if (entry.name.startsWith(".")) return;
-          const path = join(folder.path, entry.name);
-          if (entry.isDirectory()) {
-            directories.push({ path, name: entry.name, parent: folder.path });
-            return;
-          }
-          const extension = extname(entry.name).toLowerCase();
-          if (!entry.isFile() || (!images.has(extension) && !videos.has(extension))) return;
-          try {
-            const info = await lstat(join(currentRoot, path));
-            if (!info.isFile()) return;
-            items.set(path, {
-              path,
-              name: entry.name,
-              folder: folder.path,
-              kind: images.has(extension) ? "image" : "video",
-              modified: info.mtimeMs,
-              bytes: info.size,
-              version: mediaVersion(info),
-            });
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-          }
-        });
-      } catch (error) {
-        if (folder.path === "" || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-        // A directory was removed during the walk. Its contents can be picked up on the next scan.
-      }
-    }
     const changed =
-      writeSnapshot.immediate(currentRoot, directories, items, scanStarted) || root !== currentRoot;
+      (await background<boolean>(new URL("./scan-worker.ts", import.meta.url), {
+        database: db.filename,
+        currentRoot,
+        scanStarted,
+      })) || root !== currentRoot;
     root = currentRoot;
     lastScan = Math.max(scanStarted, Date.now());
-    generationIndex.schedule(currentRoot, changed, force);
+    generationIndex.schedule(currentRoot, changed, forceRequested);
   }
 
   function ensureCurrent(force = false) {
-    if (activeScan) return activeScan;
+    if (activeScan) {
+      forceRequested ||= force;
+      return activeScan;
+    }
     if (!force && root && Date.now() - lastScan < rescanAfterMs) return Promise.resolve();
-    activeScan = refresh(force).finally(() => {
+    forceRequested = force;
+    activeScan = refresh().finally(() => {
       activeScan = undefined;
     });
     return activeScan;
+  }
+
+  // Reads can continue from the committed WAL snapshot during a rescan.
+  // First use, forced refreshes and mutations wait for the new snapshot.
+  async function ensureReadable(force = false) {
+    if (!root || force) return ensureCurrent(force);
+    if (!activeScan && Date.now() - lastScan >= rescanAfterMs)
+      void ensureCurrent().catch(console.error);
   }
 
   function libraryId() {
@@ -398,17 +288,27 @@ export async function openLibrary(source: string | undefined, storage: string) {
     refresh: boolean,
     filters: MediaFilters,
   ): Promise<LibraryPage> {
-    await ensureCurrent(refresh);
-    if (!findFolder.get(folder)) throw new LibraryError("This folder could not be found.", 404);
-    const id = libraryId();
-    const cursor = readCursor(cursorValue, id);
-    if (cursorValue && !cursor) throw new LibraryError("This page could not be loaded.", 400);
-    const filtered = hasMediaFilters(filters);
-    const predicate = mediaPredicate(folder, view !== "folders" || filtered, filters);
-    const wall = view === "wall";
-    const ranges = pageRanges(cursor, wall, filtered);
-    const order = wall ? "modified DESC, path" : "folder, modified DESC, path";
-    const select = `
+    await ensureReadable(refresh);
+    return readPage.deferred(folder, view, cursorValue, filters);
+  }
+
+  const readPage = db.transaction(
+    (
+      folder: string,
+      view: LibraryView,
+      cursorValue: string | null,
+      filters: MediaFilters,
+    ): LibraryPage => {
+      if (!findFolder.get(folder)) throw new LibraryError("This folder could not be found.", 404);
+      const id = libraryId();
+      const cursor = readCursor(cursorValue, id);
+      if (cursorValue && !cursor) throw new LibraryError("This page could not be loaded.", 400);
+      const filtered = hasMediaFilters(filters);
+      const predicate = mediaPredicate(folder, view !== "folders" || filtered, filters);
+      const wall = view === "wall";
+      const ranges = pageRanges(cursor, wall, filtered);
+      const order = wall ? "modified DESC, path" : "folder, modified DESC, path";
+      const select = `
       SELECT path, name, folder, kind, modified, bytes, file_version AS revision, ${favoriteMatch} AS favorite,
       ${ratingValue} AS rating,
       ${membershipValue} AS groups,
@@ -418,68 +318,69 @@ export async function openLibrary(source: string | undefined, storage: string) {
       FROM media LEFT JOIN (SELECT path AS summary_path,settings FROM generation_metadata) summary
       ON summary.summary_path=media.path WHERE ${predicate.sql}
     `;
-    const query = ranges.map((range) => select + " AND " + range).join(" UNION ALL ");
-    const items = db
-      .query<GalleryItem, Record<string, string | number | null>>(
-        `${query} ORDER BY ${order} LIMIT $limit`,
-      )
-      .all({
-        ...predicate.values,
-        ...(cursor && {
-          ...(wall ? {} : { afterFolder: cursor.folder }),
-          afterModified: cursor.modified,
-          afterPath: cursor.path,
-        }),
-        limit: pageSize + 1,
-      });
-    const hasNext = items.length > pageSize;
-    if (hasNext) items.pop();
-    for (const item of items) {
-      item.groups = JSON.parse(String(item.groups));
-      item.revision = revision(item.revision);
-      item.favorite = Boolean(item.favorite);
-    }
+      const query = ranges.map((range) => select + " AND " + range).join(" UNION ALL ");
+      const items = db
+        .query<GalleryItem, Record<string, string | number | null>>(
+          `${query} ORDER BY ${order} LIMIT $limit`,
+        )
+        .all({
+          ...predicate.values,
+          ...(cursor && {
+            ...(wall ? {} : { afterFolder: cursor.folder }),
+            afterModified: cursor.modified,
+            afterPath: cursor.path,
+          }),
+          limit: pageSize + 1,
+        });
+      const hasNext = items.length > pageSize;
+      if (hasNext) items.pop();
+      for (const item of items) {
+        item.groups = JSON.parse(String(item.groups));
+        item.revision = revision(item.revision);
+        item.favorite = Boolean(item.favorite);
+      }
 
-    const last = items.at(-1);
-    const next =
-      hasNext && last
-        ? Buffer.from(
-            JSON.stringify({
-              libraryId: id,
-              folder: last.folder,
-              modified: last.modified,
-              path: last.path,
-            }),
-          ).toString("base64url")
-        : null;
-    return {
-      folder,
-      libraryId: id,
-      scannedAt: lastScan,
-      location: resolve(source ?? "", folder),
-      folders: view === "folders" && !cursor && !filtered ? folderCards(folder) : [],
-      items,
-      next,
-      total:
-        !filtered && view !== "folders"
-          ? subtreeCount.get(folder)!.count
-          : (db
-              .query<{ count: number }, Record<string, string | number | null>>(
-                `SELECT count(*) AS count FROM media WHERE ${predicate.sql}`,
-              )
-              .get(predicate.values)?.count ?? 0),
-      generationIndex: generationIndex.status(),
-    };
-  }
+      const last = items.at(-1);
+      const next =
+        hasNext && last
+          ? Buffer.from(
+              JSON.stringify({
+                libraryId: id,
+                folder: last.folder,
+                modified: last.modified,
+                path: last.path,
+              }),
+            ).toString("base64url")
+          : null;
+      return {
+        folder,
+        libraryId: id,
+        scannedAt: lastScan,
+        location: resolve(source ?? "", folder),
+        folders: view === "folders" && !cursor && !filtered ? folderCards(folder) : [],
+        items,
+        next,
+        total:
+          !filtered && view !== "folders"
+            ? subtreeCount.get(folder)!.count
+            : (db
+                .query<{ count: number }, Record<string, string | number | null>>(
+                  `SELECT count(*) AS count FROM media WHERE ${predicate.sql}`,
+                )
+                .get(predicate.values)?.count ?? 0),
+        generationIndex: generationIndex.status(),
+      };
+    },
+  );
 
   async function facets(folder: string, kind: FacetKind, search: string, filters: MediaFilters) {
-    await ensureCurrent();
+    await ensureReadable();
     if (!findFolder.get(folder)) throw new LibraryError("This folder could not be found.", 404);
     return generationIndex.options(folder, kind, search, filters);
   }
 
   async function indexStatus() {
-    await ensureCurrent();
+    await ensureReadable();
     return generationIndex.status();
   }
 

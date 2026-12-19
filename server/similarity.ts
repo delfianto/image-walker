@@ -12,6 +12,7 @@ export function similarityStore(
   original: (path: string) => Promise<{ file: string }>,
   resolve: (path: string, version: string) => GalleryItem | null,
   checked: (item: unknown) => Row,
+  waitForWriter: () => Promise<void> | undefined,
 ) {
   db.exec(`CREATE TABLE IF NOT EXISTS vectors(library_id TEXT,path TEXT,version TEXT,encoder TEXT,vector BLOB,PRIMARY KEY(library_id,path)) WITHOUT ROWID;
  CREATE INDEX IF NOT EXISTS vectors_path ON vectors(path);
@@ -96,6 +97,8 @@ export function similarityStore(
             state.failed++;
             continue;
           }
+          await waitForWriter();
+          if (signal.aborted) return;
           save.run(id, encoder, new Uint8Array(result.buffer), row.path, row.version);
         }
       }

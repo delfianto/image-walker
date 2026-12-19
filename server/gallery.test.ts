@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, utimes, symlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -48,10 +49,36 @@ test("scoped cursors handle tied timestamps, siblings, covers and concurrent ref
     const pages = await Promise.all(
       [true, true, false].map((force) => lib.browse("a", "walk", null, force, filters)),
     );
-    expect(new Set(pages.map((page) => page.scannedAt)).size).toBe(1);
+    expect(pages[0].scannedAt).toBe(pages[1].scannedAt);
+    expect(pages[2].scannedAt).toBe(first.scannedAt);
+    expect(pages[2].total).toBe(125);
     expect(pages[0].total).toBe(65);
     while ((await lib.indexStatus()).running) await Bun.sleep(5);
     expect(await lib.indexStatus()).toMatchObject({ total: 67, indexed: 67 });
+    // Fail after folder rollups and deletions have already executed.
+    const db = new Database(join(work, "data", "library.sqlite"));
+    try {
+      db.exec(
+        "CREATE TRIGGER fail_scan BEFORE INSERT ON media BEGIN SELECT RAISE(ABORT,'rollback scan'); END",
+      );
+      await rm(join(root, "a/0.png"));
+      await Bun.write(join(root, "a/addition.png"), png);
+      await expect(lib.browse("a", "walk", null, true, filters)).rejects.toThrow("rollback scan");
+      const previous = await lib.browse("", "folders", null, false, filters);
+      expect(previous.scannedAt).toBe(pages[0].scannedAt);
+      expect(previous.folders[0].cover?.path).toBe("a/0.png");
+      db.exec("DROP TRIGGER fail_scan");
+      const updated = await lib.browse("", "folders", null, true, filters);
+      expect(updated.folders[0].cover?.path).toBe("a/addition.png");
+      while ((await lib.indexStatus()).running) await Bun.sleep(5);
+    } finally {
+      db.close();
+    }
+    await rm(root, { recursive: true });
+    await expect(lib.browse("a", "walk", null, true, filters)).rejects.toMatchObject({
+      status: 503,
+    });
+    expect((await lib.browse("a", "walk", null, false, filters)).total).toBe(65);
   } finally {
     await rm(work, { recursive: true, force: true });
   }

@@ -69,6 +69,26 @@ try {
     await lib.browse("", "folders", null, true, filters);
     await idle();
   });
+  const reads: number[] = [];
+  let refreshing = true;
+  const refresh = lib.browse("", "folders", null, true, filters).finally(() => {
+    refreshing = false;
+  });
+  while (refreshing) {
+    const start = performance.now();
+    const page = await lib.browse("", "wall", null, false, filters);
+    if (page.total !== 12000) throw Error("Partial snapshot");
+    if (refreshing) reads.push(performance.now() - start);
+    await Bun.sleep(1);
+  }
+  await refresh;
+  reads.sort((a, b) => a - b);
+  console.log(
+    "Wall reads during refresh",
+    reads.length,
+    "p95 ms",
+    reads[Math.floor(reads.length * 0.95)]?.toFixed(3),
+  );
   const { libraryId } = await lib.browse("", "wall", null, false, filters);
   await measure("Analytics", 5, () => lib.workspace({ libraryId, action: "analytics" }));
   if (process.argv.includes("--metadata"))

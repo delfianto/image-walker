@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted, watch } from "vue";
+import { computed, shallowReactive, ref, onMounted, onUnmounted, watch } from "vue";
 import { FolderClosed, ChevronRight, TriangleAlert } from "@lucide/vue";
 import { mediaUrl, type GalleryItem } from "../../shared/library";
-import { displaySettings } from "../display";
+
 import type { Library } from "../library";
 import { useNavigation } from "../navigation";
 import type { useSelection } from "../selection";
@@ -12,7 +12,7 @@ const props = defineProps<{ library: Library; selection: ReturnType<typeof useSe
 const emit = defineEmits<{ open: [item: GalleryItem] }>();
 const { route, navigate, folderHref, followFolder, clearFilters, toggleFavorites } =
   useNavigation();
-const { wall, layout } = displaySettings();
+
 const {
   media,
   folders,
@@ -30,15 +30,27 @@ const {
 const grouped = computed(
   () => route.value.view === "walk" || (route.value.view === "folders" && filtered.value),
 );
+// A page can continue the last folder. Append only the new items and
+// preserve all earlier grids and their measured geometry.
+const sections = shallowReactive<{ folder: string; items: GalleryItem[] }[]>([]);
+watch(
+  [media, () => media.value.length, grouped],
+  ([items, length, enabled], [old, oldLength = 0, wasEnabled]) => {
+    const append = enabled && wasEnabled && old === items && length >= oldLength;
+    if (!append) sections.length = 0;
+    if (!enabled) return;
+    for (let index = append ? oldLength : 0; index < length; index++) {
+      const item = items[index];
+      const previous = sections.at(-1);
+      if (previous?.folder === item.folder) previous.items.push(item);
+      else sections.push({ folder: item.folder, items: shallowReactive([item]) });
+    }
+  },
+  { immediate: true },
+);
 const groups = computed(() => {
   if (route.value.view === "wall" || !media.value.length) return [];
   if (!grouped.value) return [{ folder: route.value.folder, items: media.value }];
-  const sections: { folder: string; items: GalleryItem[] }[] = [];
-  for (const item of media.value) {
-    const previous = sections.at(-1);
-    if (previous?.folder === item.folder) previous.items.push(item);
-    else sections.push({ folder: item.folder, items: [item] });
-  }
   return sections;
 });
 const sentinel = ref<HTMLElement | null>(null);
@@ -128,16 +140,13 @@ watch(
         </span>
       </a>
     </section>
-    <section
+    <MediaTiles
       v-if="route.view === 'wall' && media.length"
-      aria-label="Media wall"
-      class="media-wall"
-      :ref="(element) => (wall = element as HTMLElement)"
-      :class="{ masonry: layout }"
-      :style="{ height: layout?.height }"
-    >
-      <MediaTiles :items="media" :selection="selection" wall @open="emit('open', $event)" />
-    </section>
+      :items="media"
+      :selection="selection"
+      wall
+      @open="emit('open', $event)"
+    />
     <section
       v-for="group in groups"
       :key="group.folder"
@@ -162,9 +171,7 @@ watch(
           <ChevronRight :size="15" />
         </a>
       </h2>
-      <div class="media-grid">
-        <MediaTiles :items="group.items" :selection="selection" @open="emit('open', $event)" />
-      </div>
+      <MediaTiles :items="group.items" :selection="selection" @open="emit('open', $event)" />
     </section>
     <div v-if="next" class="pagination">
       <div
