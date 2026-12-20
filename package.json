@@ -22,7 +22,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@types/bun": "1.4.5",
     "@vitejs/plugin-vue": "6.1.2",
-    "@vue/content-mapper": "4.0.0-alpha.14",
+    "@vue/content-mapper": "4.0.0-alpha.15",
     "daisyui": "5.8.3",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
