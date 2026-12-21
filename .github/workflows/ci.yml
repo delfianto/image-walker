@@ -90,7 +90,8 @@ jobs:
       - name: Check image size
         run: |
           size_kb="$(docker run --rm --entrypoint sh image-walker:ci -c 'du -skx / | cut -f1')"
-          limit_kb="$((200 * 1024))"
+          # Allow for the full ONNX Runtime package and the larger Bun 1.5 base.
+          limit_kb="$((350 * 1024))"
           printf 'Image size: %s KiB (limit %s KiB)\n' "$size_kb" "$limit_kb" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$size_kb" -le "$limit_kb"
       - name: Smoke test the runtime image
