@@ -50,8 +50,19 @@ jobs:
           platforms: linux/amd64
           push: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
           tags: ghcr.io/${{ github.repository }}-base:latest
+          outputs: ${{ github.event_name == 'pull_request' && format('type=oci,dest={0}/image-walker-base.tar', runner.temp) || '' }}
+          provenance: ${{ github.event_name != 'pull_request' }}
           cache-from: type=gha,scope=image-walker-base
           cache-to: type=gha,mode=max,scope=image-walker-base
+      - name: Save the PR base image
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: image-walker-pr-base
+          path: ${{ runner.temp }}/image-walker-base.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
 
   image:
     needs: [checks, base]
@@ -70,6 +81,23 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download the base built by this PR
+        if: github.event_name == 'pull_request'
+        uses: actions/download-artifact@v8
+        with:
+          name: image-walker-pr-base
+          path: ${{ runner.temp }}/image-walker-base-download
+      - name: Prepare the base image build context
+        if: github.event_name == 'pull_request'
+        id: pr-base
+        run: |
+          set -euo pipefail
+          layout="$RUNNER_TEMP/image-walker-base-oci"
+          mkdir -p "$layout"
+          tar -xf "$RUNNER_TEMP/image-walker-base-download/image-walker-base.tar" -C "$layout"
+          digest="$(jq -er '.manifests | select(length == 1) | .[0].digest' "$layout/index.json")"
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "context=image-walker-ci-base=oci-layout://$layout@$digest" >> "$GITHUB_OUTPUT"
       - uses: docker/metadata-action@v6
         id: metadata
         with:
@@ -84,6 +112,8 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: image-walker:ci
+          build-contexts: ${{ steps.pr-base.outputs.context }}
+          build-args: ${{ github.event_name == 'pull_request' && 'BASE_IMAGE=image-walker-ci-base' || '' }}
           labels: ${{ steps.metadata.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -94,6 +124,13 @@ jobs:
           limit_kb="$((350 * 1024))"
           printf 'Image size: %s KiB (limit %s KiB)\n' "$size_kb" "$limit_kb" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$size_kb" -le "$limit_kb"
+      - name: Verify runtime Bun version
+        if: github.event_name == 'pull_request'
+        run: |
+          expected="$(jq -r '.packageManager | sub("^bun@"; "")' package.json)"
+          actual="$(docker run --rm --entrypoint bun image-walker:ci --version)"
+          printf 'Runtime Bun: %s (expected %s)\n' "$actual" "$expected" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$actual" = "$expected"
       - name: Smoke test the runtime image
         run: scripts/smoke-image.sh image-walker:ci
       - name: Publish the tested image
