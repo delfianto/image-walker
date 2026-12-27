@@ -7,9 +7,9 @@
 #   docker build -f docker/base.Dockerfile \
 #     -t ghcr.io/delfianto/image-walker-base:latest .
 
-FROM oven/bun:1.4.5-alpine AS bun
+FROM oven/bun:1.5.0-alpine AS bun
 
-FROM alpine:3.24 AS ffmpeg
+FROM alpine:3.25.1 AS ffmpeg
 RUN --mount=type=cache,target=/var/cache/apk \
     apk add --no-cache build-base nasm pkgconf dav1d-dev libwebp-dev zlib-dev
 ADD --checksum=sha256:1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433 https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz /tmp/ffmpeg.tar.xz
@@ -35,7 +35,7 @@ RUN ./configure \
       --disable-indevs --enable-indev=lavfi \
     && make -j"$(nproc)" install
 
-FROM alpine:3.24
+FROM alpine:3.25.1
 
 LABEL org.opencontainers.image.title="Image Walker base" \
       org.opencontainers.image.source="https://github.com/delfianto/image-walker" \

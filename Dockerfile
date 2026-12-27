@@ -9,9 +9,9 @@
 # The default points at the published base image.
 ARG BASE_IMAGE=ghcr.io/delfianto/image-walker-base:latest
 
-FROM oven/bun:1.4.5-alpine AS bun
+FROM oven/bun:1.5.0-alpine AS bun
 
-FROM node:26-alpine AS frontend
+FROM node:26.15.1-alpine3.25 AS frontend
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 COPY package.json bun.lock ./

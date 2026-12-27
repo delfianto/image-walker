@@ -17,7 +17,7 @@ image details, and the mobile layout.
 
 ## Run locally
 
-Use Bun 1.4.5 or newer and a Node release supported by Vite+. Install FFmpeg
+Use Bun 1.5.0 and Node 26.15.1 to match CI. Install FFmpeg
 with `ffmpeg` and `ffprobe` on the server for video thumbnails and metadata.
 
 ```sh
