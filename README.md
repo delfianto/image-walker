@@ -2,17 +2,22 @@
 
 # Slidebox
 
-A self-hosted gallery for browsing images and videos on disk, with full-size
-previews and searchable generation metadata.
+A self-hosted gallery for local AI-generated images and videos, designed as a
+companion to **ComfyUI**. Browse your output folders read-only, inspect
+embedded generation metadata and workflows, compare renders side by side, and
+send editable workflows back to ComfyUI.
 
 ![DreamShaper reference collection in folder view](docs/screenshots/dreamshaper.jpg)
 
 Open a folder to see its contents, switch to **Feed** to scroll by folder, or use
-**Wall** for a continuous image grid. Select an image to inspect its prompt,
-models, and embedded workflow when available. Model rows show versions and
-hashes, link to Civitai when the model can be identified, and include a **Raw
-data** view for the complete metadata response. **Search prompts** and
-**Filters** find matching images across the current folder and its subfolders.
+**Wall** for a continuous media grid. Select any image or video to inspect its
+prompt, negative prompt, seed, sampling settings, models, and embedded ComfyUI
+workflow or API graph when available. Model rows show versions and hashes,
+cross-reference local ComfyUI model folders and sidecars, link to Civitai when
+a model can be identified, and include a **Raw data** view for the complete
+metadata response. **Search prompts**, **Filters**, favorites, tags,
+collections, and side-by-side comparison (two to four pinned renders) help sort
+through large output libraries, with optional offline visual similarity search.
 
 [Take the illustrated UI tour](docs/ui-tour.md) for the browsing modes, filters,
 image details, and the mobile layout.
