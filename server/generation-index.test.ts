@@ -21,7 +21,7 @@ function parametersChunk(png: Buffer, parameters: string) {
 }
 
 test("backfills generation facets and full-text search, then invalidates changed and deleted files", async () => {
-  const work = await mkdtemp(join(tmpdir(), "image-walker-index-test-"));
+  const work = await mkdtemp(join(tmpdir(), "slidebox-index-test-"));
   const media = join(work, "media");
   const data = join(work, "data");
   let db: Database | undefined;

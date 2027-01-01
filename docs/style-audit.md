@@ -1,6 +1,6 @@
 # Component styling audit
 
-The gallery, preview and workspace share the Walker themes in [src/style.css](../src/style.css).
+The gallery, preview and workspace share the Slidebox themes in [src/style.css](../src/style.css).
 Both themes use a one-pixel daisyUI border and flat controls. Without the shared
 `--border` and `--depth` values, default buttons rendered with a heavy outline
 in Chromium. Adjacent buttons in the generation panel made the effect especially visible.

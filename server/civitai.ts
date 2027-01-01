@@ -26,7 +26,7 @@ const versionCache = new Map<number, CacheEntry>();
 const pending = new Map<string, Promise<CivitaiLink | null>>();
 
 function lookupEnabled() {
-  return process.env.IMAGE_WALKER_CIVITAI_LOOKUP !== "0";
+  return process.env.SLIDEBOX_CIVITAI_LOOKUP !== "0";
 }
 
 function normalizedHash(value: string) {

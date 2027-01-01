@@ -1,4 +1,4 @@
-# Image Walker architecture and performance audit
+# Slidebox architecture and performance audit
 
 The biggest measured cost in browsing was a full metadata progress query on each page. On the 12,000-file fixture, that query alone took 1.90 ms of the 2.13 ms first Wall request. Once the index is current, pagination now spends most of its time retrieving the requested rows.
 

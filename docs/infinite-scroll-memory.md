@@ -56,7 +56,7 @@ At four bytes per pixel, a full RGBA buffer for a 480 × 480 image is about 900 
 
 ### Bound the number of sections and observers
 
-[Chrome's infinite scroller design](https://developer.chrome.com/blog/infinite-scroller) combines DOM reuse, placeholders and scroll anchoring. [Vue's performance guide](https://vuejs.org/guide/best-practices/performance.html#virtualize-large-lists) recommends rendering the viewport and a small margin. Image Walker applies this to groups as well as cards. The layout reserves height for unloaded items and keeps focused controls mounted.
+[Chrome's infinite scroller design](https://developer.chrome.com/blog/infinite-scroller) combines DOM reuse, placeholders and scroll anchoring. [Vue's performance guide](https://vuejs.org/guide/best-practices/performance.html#virtualize-large-lists) recommends rendering the viewport and a small margin. Slidebox applies this to groups as well as cards. The layout reserves height for unloaded items and keeps focused controls mounted.
 
 - Build layout incrementally. An [Immich timeline issue](https://github.com/immich-app/immich/issues/28861) illustrates how eager geometry calculation inside a large time bucket can stall the browser even with grouped loading.
 

@@ -10,10 +10,10 @@ import { mediaInspection } from "./metadata";
 import { videoCapabilities } from "./video";
 
 const libraries = await registry(
-  process.env.IMAGE_WALKER_LIBRARY,
-  resolve(process.env.IMAGE_WALKER_DATA ?? ".data"),
-  process.env.IMAGE_WALKER_LIBRARIES,
-  process.env.IMAGE_WALKER_LIBRARY_NAME,
+  process.env.SLIDEBOX_LIBRARY,
+  resolve(process.env.SLIDEBOX_DATA ?? ".data"),
+  process.env.SLIDEBOX_LIBRARIES,
+  process.env.SLIDEBOX_LIBRARY_NAME,
 );
 const dist = resolve(import.meta.dir, "../dist");
 const cache = { "Cache-Control": "private, max-age=3600" };
@@ -182,11 +182,8 @@ const server = Bun.serve({
       if (error instanceof LibraryError)
         return Response.json({ message: error.message }, { status: error.status });
       console.error(error);
-      return Response.json(
-        { message: "Image Walker could not read the library." },
-        { status: 500 },
-      );
+      return Response.json({ message: "Slidebox could not read the library." }, { status: 500 });
     }
   },
 });
-console.log(`Image Walker listening at ${server.url}`);
+console.log(`Slidebox listening at ${server.url}`);

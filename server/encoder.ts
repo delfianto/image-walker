@@ -7,7 +7,7 @@ const area = 224 * 224;
 self.onmessage = async ({ data: file }: MessageEvent<string>) => {
   try {
     session ??= await ort.InferenceSession.create(
-      await Bun.file(process.env.IMAGE_WALKER_SQUEEZENET!).bytes(),
+      await Bun.file(process.env.SLIDEBOX_SQUEEZENET!).bytes(),
       { executionProviders: ["wasm"] },
     );
     const pixels = await sharp(file)

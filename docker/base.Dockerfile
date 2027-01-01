@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 
-# Runtime base for Image Walker: Alpine, a trimmed FFmpeg shared build, and the
+# Runtime base for Slidebox: Alpine, a trimmed FFmpeg shared build, and the
 # Bun runtime. Nothing here changes when only the app changes, so this image is
 # built and pushed on its own and the app image builds on top of it.
 #
 #   docker build -f docker/base.Dockerfile \
-#     -t ghcr.io/delfianto/image-walker-base:latest .
+#     -t ghcr.io/delfianto/slidebox-base:latest .
 
 FROM oven/bun:1.5.0-alpine AS bun
 
@@ -37,16 +37,16 @@ RUN ./configure \
 
 FROM alpine:3.25.1
 
-LABEL org.opencontainers.image.title="Image Walker base" \
-      org.opencontainers.image.source="https://github.com/delfianto/image-walker" \
-      org.opencontainers.image.description="Runtime base with FFmpeg and Bun for Image Walker"
+LABEL org.opencontainers.image.title="Slidebox base" \
+      org.opencontainers.image.source="https://github.com/delfianto/slidebox" \
+      org.opencontainers.image.description="Runtime base with FFmpeg and Bun for Slidebox"
 
 RUN --mount=type=cache,target=/var/cache/apk \
     apk add --no-cache dav1d libwebp libwebpmux libstdc++ zlib \
-    && addgroup -S -g 1000 walker \
-    && adduser -S -D -H -u 1000 -G walker walker \
+    && addgroup -S -g 1000 slidebox \
+    && adduser -S -D -H -u 1000 -G slidebox slidebox \
     && mkdir -p /data /media \
-    && chown walker:walker /data
+    && chown slidebox:slidebox /data
 
 # Copy the directory, not a glob: a wildcard COPY dereferences symlinks and
 # stores three full copies of every versioned library.
@@ -58,8 +58,8 @@ COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=4180 \
-    IMAGE_WALKER_LIBRARY=/media \
-    IMAGE_WALKER_DATA=/data
+    SLIDEBOX_LIBRARY=/media \
+    SLIDEBOX_DATA=/data
 
 WORKDIR /app
 EXPOSE 4180

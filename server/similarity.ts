@@ -29,7 +29,7 @@ export function similarityStore(
     const { signal } = controller;
     let worker: Worker | undefined;
     try {
-      const path = process.env.IMAGE_WALKER_SQUEEZENET;
+      const path = process.env.SLIDEBOX_SQUEEZENET;
       if (
         !path ||
         Bun.file(path).size !== 4956208 ||
@@ -120,7 +120,7 @@ export function similarityStore(
       )
       .get(id, encoder)!;
     const matches: { item: GalleryItem; score: number }[] = [];
-    const configured = !!process.env.IMAGE_WALKER_SQUEEZENET;
+    const configured = !!process.env.SLIDEBOX_SQUEEZENET;
     if (input.item && !state.running && configured) {
       const item = checked(input.item);
       const row = db

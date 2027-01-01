@@ -6,7 +6,7 @@ import type { GenerationDetails } from "../shared/library";
 import { albumMetadata, applyAlbum } from "./albums";
 
 test("reads album metadata and adds the album checkpoint to an empty image", async () => {
-  const work = await mkdtemp(join(tmpdir(), "image-walker-album-test-"));
+  const work = await mkdtemp(join(tmpdir(), "slidebox-album-test-"));
   try {
     await writeFile(
       join(work, "metadata.json"),

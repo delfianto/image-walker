@@ -12,7 +12,7 @@ import {
 } from "./models";
 
 test("enriches models from ComfyUI metadata sidecars", async () => {
-  const work = await mkdtemp(join(tmpdir(), "image-walker-models-test-"));
+  const work = await mkdtemp(join(tmpdir(), "slidebox-models-test-"));
   try {
     const models = join(work, "models");
     await mkdir(join(models, "diffusion_models"), { recursive: true });

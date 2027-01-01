@@ -2,18 +2,18 @@
 import { Moon, Sun } from "@lucide/vue";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 
-const storageKey = "image-walker-theme";
+const storageKey = "slidebox-theme";
 const root = document.documentElement;
 const system = window.matchMedia("(prefers-color-scheme: dark)");
 const preference = ref(root.dataset.theme);
 const systemDark = ref(system.matches);
 const isDark = computed(() =>
-  preference.value === undefined ? systemDark.value : preference.value === "walker-dark",
+  preference.value === undefined ? systemDark.value : preference.value === "slidebox-dark",
 );
 const label = computed(() => (isDark.value ? "Light mode" : "Dark mode"));
 
 function applyTheme(theme: string | null) {
-  if (theme === "walker-light" || theme === "walker-dark") {
+  if (theme === "slidebox-light" || theme === "slidebox-dark") {
     root.dataset.theme = theme;
     preference.value = theme;
   } else {
@@ -23,7 +23,7 @@ function applyTheme(theme: string | null) {
 }
 
 function toggle() {
-  const theme = isDark.value ? "walker-light" : "walker-dark";
+  const theme = isDark.value ? "slidebox-light" : "slidebox-dark";
   applyTheme(theme);
   try {
     localStorage.setItem(storageKey, theme);

@@ -1,6 +1,6 @@
-# Image Walker
+# Slidebox
 
-Image Walker is a self-hosted gallery for images and videos on disk. Its main job
+Slidebox is a self-hosted gallery for images and videos on disk. Its main job
 is to get people from opening the app to seeing their media. The current app
 serves one configured library and binds to localhost by default.
 
@@ -48,8 +48,8 @@ Use Bun and the checked-in `bun.lock`. Use Vue 3 Composition API with
 
 ## Storage and API invariants
 
-- `IMAGE_WALKER_LIBRARY` identifies the server-side media root. Treat originals
-  as read-only. `IMAGE_WALKER_DATA` holds the SQLite index and thumbnail cache
+- `SLIDEBOX_LIBRARY` identifies the server-side media root. Treat originals
+  as read-only. `SLIDEBOX_DATA` holds the SQLite index and thumbnail cache
   in a separate writable directory. Keep both locations configurable.
 - Use relative library paths in browse and media requests. Resolve and validate
   requested originals within the configured root, and keep the scanner from

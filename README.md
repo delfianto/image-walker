@@ -1,9 +1,11 @@
-# Image Walker
+![Slidebox — Self-Hosted Media Gallery](docs/banner.jpg)
+
+# Slidebox
 
 A self-hosted gallery for browsing images and videos on disk, with full-size
 previews and searchable generation metadata.
 
-![Image Walker showing the DreamShaper reference collection in folder view](docs/screenshots/dreamshaper.jpg)
+![DreamShaper reference collection in folder view](docs/screenshots/dreamshaper.jpg)
 
 Open a folder to see its contents, switch to **Feed** to scroll by folder, or use
 **Wall** for a continuous image grid. Select an image to inspect its prompt,
@@ -26,21 +28,21 @@ cp .env.example .env
 bun run dev
 ```
 
-Set `IMAGE_WALKER_LIBRARY` in `.env` to the server folder you want to browse.
+Set `SLIDEBOX_LIBRARY` in `.env` to the server folder you want to browse.
 To add media, copy it into that folder or one of its subfolders. Open
 `http://127.0.0.1:5174` for development, or run `bun run build` followed by
 `bun run start` for the production build on port 4180.
 
-Local model sidecars are read from `IMAGE_WALKER_MODELS`, which defaults to the
-`models` folder next to `IMAGE_WALKER_LIBRARY`. Set
-`IMAGE_WALKER_CIVITAI_LOOKUP=0` to disable outbound Civitai lookups. Civitai
+Local model sidecars are read from `SLIDEBOX_MODELS`, which defaults to the
+`models` folder next to `SLIDEBOX_LIBRARY`. Set
+`SLIDEBOX_CIVITAI_LOOKUP=0` to disable outbound Civitai lookups. Civitai
 gallery downloads with a folder-level `metadata.json` are linked from that
 manifest even when the images have no embedded model name.
 
 The app uses Vue, Tailwind CSS, daisyUI, and Vite+. Native TypeScript 7.1
 checks Vue templates through `@vue/content-mapper`. Bun serves the library API
 and the production build. SQLite stores the directory and file
-index in `IMAGE_WALKER_DATA` alongside a generated thumbnail cache. Originals
+index in `SLIDEBOX_DATA` alongside a generated thumbnail cache. Originals
 are read-only. The index refreshes on the next browse request after one minute.
 Generation metadata is indexed in the background. Unchanged images reuse
 their indexed metadata, and changed or removed files invalidate their records.
@@ -59,24 +61,24 @@ separate base image, so application changes only rebuild the small frontend and
 dependency layers:
 
 ```sh
-docker build -f docker/base.Dockerfile -t image-walker-base:local .
-docker build --build-arg BASE_IMAGE=image-walker-base:local -t image-walker:local .
+docker build -f docker/base.Dockerfile -t slidebox-base:local .
+docker build --build-arg BASE_IMAGE=slidebox-base:local -t slidebox:local .
 mkdir -p data && chown 1000:1000 data
 docker run --rm -p 4180:4180 \
   -v "$PWD/media:/media:ro" \
   -v "$PWD/data:/data" \
-  image-walker:local
+  slidebox:local
 ```
 
 Point `/media` at a folder of images and videos and keep `/data` writable by
 uid 1000. Without `--build-arg`, the app builds from the published
-`ghcr.io/delfianto/image-walker-base:latest` image. CI builds and publishes
+`ghcr.io/delfianto/slidebox-base:latest` image. CI builds and publishes
 both images when a `v*` release tag is pushed, after the checks pass.
 
 ## Favorites and backups
 
 Favorites are shared by everyone using the same library. They are stored in
-`IMAGE_WALKER_DATA/library.sqlite`. Stop Image Walker before upgrading and copy
+`SLIDEBOX_DATA/library.sqlite`. Stop Slidebox before upgrading and copy
 the entire data directory to a separate backup. To restore, stop the server,
 keep a copy of the current directory, restore the backup at the configured
 data path and restart with the matching application version and media root.
@@ -98,7 +100,7 @@ clients of this library. Treat backups as private media data.
 
 Similarity is off by default. Download the [SqueezeNet 1.1 opset 7 model](https://media.githubusercontent.com/media/onnx/models/main/validated/vision/classification/squeezenet/model/squeezenet1.1-7.onnx)
 from the [Apache 2.0 ONNX Model Zoo entry](https://github.com/onnx/models/tree/main/validated/vision/classification/squeezenet).
-Set `IMAGE_WALKER_SQUEEZENET` to the local path and restart. For Docker,
+Set `SLIDEBOX_SQUEEZENET` to the local path and restart. For Docker,
 mount the file read-only. The server checks the 4,956,208-byte model against
 SHA-256 `1eeff551a67ae8d565ca33b572fc4b66e3ef357b0eb2863bb9ff47a918cc4088`.
 It never downloads weights or sends media for inference.
@@ -119,8 +121,8 @@ matches in the active scope are shown.
 
 ## Optional ComfyUI handoff
 
-Set `IMAGE_WALKER_COMFYUI` to a trusted ComfyUI HTTP(S) origin reachable
-from the Image Walker **server**. For example, use `http://127.0.0.1:8188`
+Set `SLIDEBOX_COMFYUI` to a trusted ComfyUI HTTP(S) origin reachable
+from the Slidebox **server**. For example, use `http://127.0.0.1:8188`
 only when the service is reachable on that loopback interface. In Docker,
 use an appropriate private service address. Omit the setting to disable it.
 No credentials, path prefixes, redirects or automatic retries are supported.
@@ -136,13 +138,13 @@ Use the original workflow download when this endpoint is unsupported.
 
 ## Multiple libraries
 
-`IMAGE_WALKER_LIBRARY` stays the default library. Existing bookmarks and
-`IMAGE_WALKER_DATA/library.sqlite` still point to it. To add another root,
+`SLIDEBOX_LIBRARY` stays the default library. Existing bookmarks and
+`SLIDEBOX_DATA/library.sqlite` still point to it. To add another root,
 set these optional variables and restart the server.
 
 ```sh
-IMAGE_WALKER_LIBRARY_NAME=Studio
-IMAGE_WALKER_LIBRARIES='[{"key":"archive","name":"Archive","path":"/mnt/archive"}]'
+SLIDEBOX_LIBRARY_NAME=Studio
+SLIDEBOX_LIBRARIES='[{"key":"archive","name":"Archive","path":"/mnt/archive"}]'
 ```
 
 Additional keys start with a lowercase letter and contain up to 48 lowercase
@@ -150,7 +152,7 @@ letters, digits, underscores or hyphens. The key `main` is reserved. Use
 distinct names, stable keys and non-overlapping absolute paths outside the
 data directory. Mount additional media read-only when using a container.
 Removing an entry leaves its database and thumbnails under
-`IMAGE_WALKER_DATA/libraries/<key>`. Restore the same key and path to recover
+`SLIDEBOX_DATA/libraries/<key>`. Restore the same key and path to recover
 its annotations. Back up the entire data directory, including those folders.
 
 The sidebar switches libraries with a new page load. An additional library

@@ -291,12 +291,12 @@ const treeWindow = computed(() => {
     <a
       class="brand"
       :href="folderHref('', 'folders', { prompt: '', facets: {} })"
-      aria-label="Image Walker home"
-      title="Image Walker home"
+      aria-label="Slidebox home"
+      title="Slidebox home"
       @click="followFolder($event, '', 'folders', { prompt: '', facets: {} })"
     >
       <span class="brand-mark"><Images :size="17" :stroke-width="1.9" /></span>
-      <span class="brand-name">Image Walker</span>
+      <span class="brand-name">Slidebox</span>
     </a>
 
     <LibrarySwitcher />

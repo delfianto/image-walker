@@ -5,7 +5,7 @@ type Reference = Pick<GalleryItem, "path" | "revision">;
 export function useReview(id: Ref<string>) {
   const enabled = preference<boolean>("recordReviews", false);
   const shortcuts = preference<boolean>("shortcuts", true);
-  const key = computed(() => "walker.recent." + id.value);
+  const key = computed(() => "slidebox.recent." + id.value);
   function history(): Reference[] {
     try {
       const list = JSON.parse(localStorage.getItem(key.value) ?? "[]");

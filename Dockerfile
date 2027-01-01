@@ -3,11 +3,11 @@
 # The runtime (Alpine, FFmpeg, Bun) lives in a separate base image so app
 # changes only rebuild the small frontend and dependency layers:
 #
-#   docker build -f docker/base.Dockerfile -t image-walker-base:local .
-#   docker build --build-arg BASE_IMAGE=image-walker-base:local -t image-walker:local .
+#   docker build -f docker/base.Dockerfile -t slidebox-base:local .
+#   docker build --build-arg BASE_IMAGE=slidebox-base:local -t slidebox:local .
 #
 # The default points at the published base image.
-ARG BASE_IMAGE=ghcr.io/delfianto/image-walker-base:latest
+ARG BASE_IMAGE=ghcr.io/delfianto/slidebox-base:latest
 
 FROM oven/bun:1.5.0-alpine AS bun
 
@@ -27,8 +27,8 @@ RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lock
 
 FROM ${BASE_IMAGE}
 
-LABEL org.opencontainers.image.title="Image Walker" \
-      org.opencontainers.image.source="https://github.com/delfianto/image-walker" \
+LABEL org.opencontainers.image.title="Slidebox" \
+      org.opencontainers.image.source="https://github.com/delfianto/slidebox" \
       org.opencontainers.image.description="A self-hosted gallery for images and videos"
 
 WORKDIR /app

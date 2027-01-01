@@ -1,4 +1,4 @@
-# Image Walker UI tour
+# Slidebox UI tour
 
 The screens in this tour show the DreamShaper reference collection. To follow
 along with the same collection on a local installation that has it, open
@@ -79,7 +79,7 @@ close button to return. The download button saves the original file.
 The **Details** panel puts the prompt and model near the top. The model list
 shows the checkpoint first, followed by LoRAs and supporting assets. Versions
 and hashes sit on the right side of each row. Long model names are shortened
-with an ellipsis; hover a name to see the full value. When Image Walker can
+with an ellipsis; hover a name to see the full value. When Slidebox can
 identify the model on Civitai, the name becomes a link with an external-link
 icon. The link tooltip keeps the local model name and identifies the Civitai
 model page.
@@ -100,10 +100,10 @@ Model links come from three sources:
 Civitai lookups run in the background when folder pages are browsed and while
 generation metadata is indexed. When a lookup is unavailable, the model name
 stays plain and the rest of the details panel still works. Set
-`IMAGE_WALKER_CIVITAI_LOOKUP=0` to disable outbound lookups entirely.
+`SLIDEBOX_CIVITAI_LOOKUP=0` to disable outbound lookups entirely.
 
 Civitai gallery downloads sometimes store model information in a folder-level
-`metadata.json` instead of each image. Image Walker reads that manifest too, so
+`metadata.json` instead of each image. Slidebox reads that manifest too, so
 albums such as DreamShaper still show the model link and hash when the
 individual image has no embedded model name. Images with no generation metadata
 at all show the album model by itself.
@@ -129,7 +129,7 @@ searched or filtered alongside images.
 
 The sidebar becomes an icon rail on narrow screens. The three view icons remain
 available, and image details sit below the preview. Use the sun or moon at the
-bottom of the sidebar to switch themes. Image Walker follows the system setting
+bottom of the sidebar to switch themes. Slidebox follows the system setting
 until you choose a theme, then remembers your choice in that browser.
 
 ## 6. Add media and refresh
@@ -142,16 +142,16 @@ searchable.
 
 ## 7. Civitai model metadata
 
-For local ComfyUI models, point `IMAGE_WALKER_MODELS` at the folder containing
+For local ComfyUI models, point `SLIDEBOX_MODELS` at the folder containing
 your model directories (or leave it unset when the default `models` folder sits
-next to `IMAGE_WALKER_LIBRARY`). Image Walker reads the `*.metadata.json`
+next to `SLIDEBOX_LIBRARY`). Slidebox reads the `*.metadata.json`
 sidecars for model names, versions, Civitai model/version IDs, and hashes.
 
 For Civitai gallery downloads, a folder-level `metadata.json` can supply the
 model even when the images themselves do not. Images without a recorded model
 hash still show the album’s checkpoint and link.
 
-Civitai lookups are enabled by default. Set `IMAGE_WALKER_CIVITAI_LOOKUP=0` to
+Civitai lookups are enabled by default. Set `SLIDEBOX_CIVITAI_LOOKUP=0` to
 keep model hashes local and leave model names unlinked.
 
 [Back to setup instructions](../README.md#run-locally)

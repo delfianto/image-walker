@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-image="${1:-image-walker:ci}"
+image="${1:-slidebox:ci}"
 fixture="$(mktemp -d)"
 container=
 cleanup() {
@@ -43,7 +43,7 @@ for (let attempt = 0; attempt < 40; attempt++) {
   await Bun.sleep(250);
 }
 assert.ok(app?.ok, "Folder URL did not return the app");
-assert.match(await app.text(), /<title>Image Walker<\/title>/);
+assert.match(await app.text(), /<title>Slidebox<\/title>/);
 
 const folder = encodeURIComponent("Demo album");
 const response = await get(`/api/library?path=${folder}`);

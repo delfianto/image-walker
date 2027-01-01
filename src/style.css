@@ -3,7 +3,7 @@
   themes: false;
 }
 @plugin "daisyui/theme" {
-  name: "walker-light";
+  name: "slidebox-light";
   default: true;
   color-scheme: light;
   --color-base-100: #f6f7fa;
@@ -34,7 +34,7 @@
   --card-shadow: 0 1px 2px #2535530f;
 }
 @plugin "daisyui/theme" {
-  name: "walker-dark";
+  name: "slidebox-dark";
   prefersdark: true;
   color-scheme: dark;
   --color-base-100: #15171c;
@@ -68,7 +68,7 @@
 :root {
   font-family: "Inter Variable", system-ui, sans-serif;
   --sidebar-width: 14.5rem;
-  /* Shared daisyUI geometry and flat surfaces for both Walker themes. */
+  /* Shared daisyUI geometry and flat surfaces for both Slidebox themes. */
   --border: 1px;
   --depth: 0;
   --noise: 0;
@@ -2200,7 +2200,7 @@ dialog textarea {
   background: #2bb66920;
   color: #269c5a;
 }
-[data-theme="walker-dark"] .avail-tag.is-ok {
+[data-theme="slidebox-dark"] .avail-tag.is-ok {
   color: #6ce09e;
 }
 .avail-tag.is-missing {

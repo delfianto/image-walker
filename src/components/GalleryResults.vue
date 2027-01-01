@@ -57,8 +57,8 @@ watch(
     <TriangleAlert :size="23" />
     <h2>{{ error }}</h2>
     <p v-if="error === 'No media folder has been configured.'">
-      Set <code>IMAGE_WALKER_LIBRARY</code> to the server’s media folder in <code>.env</code>, then
-      restart Image Walker.
+      Set <code>SLIDEBOX_LIBRARY</code> to the server’s media folder in <code>.env</code>, then
+      restart Slidebox.
     </p>
     <button class="btn btn-sm" type="button" @click="loadFolder(true)">Try again</button>
   </div>

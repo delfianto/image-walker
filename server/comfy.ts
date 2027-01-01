@@ -1,7 +1,7 @@
 import type { ComfyDevice, ComfyStatus, SafetensorsInfo } from "../shared/library";
 import { LibraryError } from "./library";
 
-export function destination(config = process.env.IMAGE_WALKER_COMFYUI) {
+export function destination(config = process.env.SLIDEBOX_COMFYUI) {
   if (!config) return null;
   try {
     const url = new URL(config);
@@ -31,7 +31,7 @@ export async function transfer(raw: string, target: string) {
   }
   if (!Array.isArray(workflow?.nodes))
     throw new LibraryError("Only an editable workflow can be transferred.", 400);
-  const name = "workflows/image-walker-" + crypto.randomUUID() + ".json";
+  const name = "workflows/slidebox-" + crypto.randomUUID() + ".json";
   const endpoint = new URL("/userdata/" + encodeURIComponent(name) + "?overwrite=false", target);
   try {
     const response = await fetch(endpoint, {

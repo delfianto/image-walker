@@ -6,12 +6,12 @@ import sharp from "sharp";
 import { openLibrary } from "../server/library";
 
 // Keep measurements independent of configured model folders and services.
-delete process.env.IMAGE_WALKER_LIBRARY;
-delete process.env.IMAGE_WALKER_MODELS;
-delete process.env.IMAGE_WALKER_COMFYUI;
-process.env.IMAGE_WALKER_CIVITAI_LOOKUP = "0";
+delete process.env.SLIDEBOX_LIBRARY;
+delete process.env.SLIDEBOX_MODELS;
+delete process.env.SLIDEBOX_COMFYUI;
+process.env.SLIDEBOX_CIVITAI_LOOKUP = "0";
 
-const work = await mkdtemp(join(tmpdir(), "walker-bench-"));
+const work = await mkdtemp(join(tmpdir(), "slidebox-bench-"));
 const root = join(work, "media");
 const filters = { prompt: "", facets: {} };
 async function measure(label: string, count: number, run: () => Promise<unknown>) {

@@ -15,7 +15,7 @@ export async function registry(
 ) {
   const roots: Root[] = [{ key: "main", name: defaultName, path: source }];
   const configured = extra ? JSON.parse(extra) : [];
-  if (!Array.isArray(configured)) throw new Error("IMAGE_WALKER_LIBRARIES must be a JSON array.");
+  if (!Array.isArray(configured)) throw new Error("SLIDEBOX_LIBRARIES must be a JSON array.");
   for (const entry of configured) {
     if (
       !entry ||

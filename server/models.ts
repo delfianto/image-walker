@@ -83,9 +83,9 @@ const previewSuffixes = [
 const sidecarCache = new Map<string, Promise<ModelSidecar | null>>();
 
 export function modelRoots() {
-  const configured = process.env.IMAGE_WALKER_MODELS;
+  const configured = process.env.SLIDEBOX_MODELS;
   if (configured) return configured.split(delimiter).filter(Boolean);
-  const library = process.env.IMAGE_WALKER_LIBRARY;
+  const library = process.env.SLIDEBOX_LIBRARY;
   return library ? [join(dirname(library), "models")] : [];
 }
 

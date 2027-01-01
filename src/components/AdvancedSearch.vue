@@ -15,7 +15,7 @@ const field = ref<(typeof fields)[number]>("model");
 const value = ref("");
 const suggestions = ref<string[]>([]);
 const remember = preference<boolean>("searchHistory." + id.value, false);
-const historyKey = "walker.queries." + id.value;
+const historyKey = "slidebox.queries." + id.value;
 const recent = ref<string[]>([]);
 function store(values: string[]) {
   recent.value = values;
